@@ -1,0 +1,3769 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<title>B-2 BOMBER SIM</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+body{background:#000;overflow:hidden;font-family:'Courier New',monospace;}
+canvas{display:block;}
+
+/* ── HUD panels ── */
+.panel{position:fixed;background:rgba(0,12,6,.85);border:1px solid #00ff4422;padding:8px 13px;font-size:11px;pointer-events:none;z-index:20;backdrop-filter:blur(2px);}
+#p-tl{top:12px;left:12px;border-top:2px solid #00ff66;min-width:175px;}
+#p-tr{top:12px;right:12px;border-top:2px solid #ff4422;min-width:175px;text-align:right;}
+#p-bl{bottom:12px;left:12px;border-bottom:2px solid #00ff66;min-width:175px;}
+#p-br{bottom:12px;right:12px;border-bottom:2px solid #ffaa00;min-width:155px;text-align:right;}
+.lb{color:#00ff5544;font-size:9px;text-transform:uppercase;letter-spacing:.14em;margin-bottom:1px;}
+.vl{color:#00ff88;font-size:14px;font-weight:bold;margin-bottom:5px;}
+
+/* compass */
+#compass{position:fixed;top:12px;left:50%;transform:translateX(-50%);width:200px;height:30px;background:rgba(0,12,6,.88);border:1px solid #00ff4422;border-top:2px solid #00ff88;overflow:hidden;z-index:21;pointer-events:none;display:flex;align-items:center;justify-content:center;}
+#ctape{color:#00ff8888;font-size:9px;letter-spacing:6px;white-space:nowrap;}
+#cmark{position:absolute;color:#00ff88;font-size:16px;}
+
+/* notification */
+#notif{position:fixed;top:56px;left:50%;transform:translateX(-50%);background:rgba(0,18,8,.95);border:1px solid #ffaa00;border-top:2px solid #ffaa00;padding:7px 24px;color:#ffaa00;font-size:12px;letter-spacing:.12em;z-index:50;pointer-events:none;opacity:0;transition:opacity .2s;white-space:nowrap;}
+#notif.on{opacity:1;}
+
+/* target arrow indicators */
+#arrows{position:fixed;inset:0;pointer-events:none;z-index:25;}
+.tarrow{position:absolute;pointer-events:none;transform:translate(-50%,-50%);}
+.tarrow-inner{display:flex;flex-direction:column;align-items:center;gap:2px;}
+.tarrow-label{background:rgba(255,60,0,.85);color:#fff;font-size:9px;font-weight:bold;padding:2px 6px;letter-spacing:.1em;border-radius:2px;}
+.tarrow-tri{width:0;height:0;border-left:8px solid transparent;border-right:8px solid transparent;border-top:14px solid #ff3c00;animation:pulse-tri .7s ease-in-out infinite alternate;}
+@keyframes pulse-tri{from{opacity:1;transform:scaleY(1);}to{opacity:.5;transform:scaleY(.7);}}
+
+/* distance badge */
+.tdist{background:rgba(0,0,0,.7);color:#ff8844;font-size:9px;padding:1px 5px;border-radius:2px;}
+
+/* crosshair */
+#xhair{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);pointer-events:none;z-index:22;}
+
+/* bomb sight */
+#bsight{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);pointer-events:none;z-index:22;display:none;}
+#bsight svg{animation:spin 4s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg);}}
+
+/* view toggle label */
+#viewlbl{position:fixed;top:46px;left:50%;transform:translateX(-50%);color:#00ff5566;font-size:9px;letter-spacing:.18em;z-index:21;pointer-events:none;}
+
+/* ── Controls overlay ── */
+#ctrl{position:fixed;inset:0;background:rgba(0,0,0,.94);z-index:200;display:none;align-items:center;justify-content:center;}
+#ctrl.on{display:flex;}
+#cbox{border:1px solid #00ff88;border-top:3px solid #00ff88;background:rgba(0,18,8,.97);padding:34px 48px;min-width:460px;}
+#cbox h2{color:#00ff88;font-size:20px;letter-spacing:.2em;margin-bottom:22px;}
+.cr{display:flex;justify-content:space-between;align-items:center;margin-bottom:9px;font-size:12px;gap:28px;}
+.ck{color:#ffaa00;background:rgba(255,170,0,.1);border:1px solid #ffaa0044;padding:2px 10px;border-radius:3px;font-weight:bold;min-width:48px;text-align:center;}
+.cd{color:#aaddcc;}
+.cclose{margin-top:20px;color:#00ff5555;font-size:9px;letter-spacing:.18em;}
+
+/* ── Nickname area ── */
+#nick-area{margin-bottom:22px;text-align:center;min-width:460px;}
+#nick-display{color:#00ff88;font-size:13px;letter-spacing:.12em;display:flex;align-items:center;gap:14px;justify-content:center;}
+#nick-label{font-size:18px;font-weight:900;letter-spacing:.18em;color:#00ff88;text-shadow:0 0 20px #00ff8866;}
+#nick-stats{font-size:10px;color:#667766;letter-spacing:.12em;}
+.nick-change{font-size:9px;color:#00ff5544;cursor:pointer;letter-spacing:.15em;}
+.nick-change:hover{color:#00ff88;}
+#nick-input-area{display:flex;flex-direction:column;align-items:center;}
+#nick-prompt{font-size:10px;letter-spacing:.2em;color:#00ff5588;}
+#nick-input{background:rgba(0,30,15,.9);border:1px solid #00ff8844;border-bottom:2px solid #00ff88;color:#00ff88;font-family:'Courier New',monospace;font-size:16px;letter-spacing:.18em;padding:8px 14px;outline:none;width:220px;text-transform:uppercase;}
+#nick-input:focus{border-color:#00ff88;box-shadow:0 0 12px #00ff8822;}
+#mission-list{display:flex;flex-direction:column;gap:0;}
+/* ── Mission status badges ── */
+.mstatus{font-size:11px;letter-spacing:.12em;font-weight:700;}
+.mstatus.win{color:#00ff88;}
+.mstatus.fail{color:#ff4422;}
+/* ── Card border tint by status ── */
+.mc.win{border-top-color:#00ff88;background:rgba(0,40,18,.8);}
+.mc.fail{border-top-color:#ff4422;background:rgba(28,8,4,.7);}
+
+
+#msel{position:fixed;inset:0;background:rgba(0,0,0,.97);z-index:100;display:flex;align-items:center;justify-content:flex-start;flex-direction:column;overflow-y:auto;padding:30px 0 40px;}
+#msel h1{font-size:52px;font-weight:900;letter-spacing:.18em;color:#00ff88;text-shadow:0 0 40px #00ff8844;margin-bottom:5px;}
+#msel .sub{font-size:10px;letter-spacing:.3em;color:#00ff5544;margin-bottom:34px;}
+.mc{background:rgba(0,28,14,.7);border:1px solid #00ff8820;border-top:2px solid #00ff88;padding:18px 34px;margin-bottom:10px;min-width:460px;cursor:pointer;transition:all .15s;}
+.mc:hover{background:rgba(0,46,22,.9);border-color:#00ff88;transform:translateX(5px);}
+.mc .mn{font-size:9px;color:#00ff5544;letter-spacing:.3em;}
+.mc .mt{font-size:19px;color:#00ff88;margin:3px 0;letter-spacing:.07em;}
+.mc .md{font-size:11px;color:#88ccaa;}
+.mc .mdf{font-size:10px;margin-top:5px;letter-spacing:.1em;}
+.easy{color:#00ff88;}.med{color:#ffaa00;}.hard{color:#ff4422;}
+
+/* ── Briefing ── */
+#brief{position:fixed;inset:0;background:rgba(0,0,0,.97);z-index:150;display:none;align-items:center;justify-content:center;}
+#brief.on{display:flex;}
+.bbox{border:1px solid #00ff88;border-top:3px solid #00ff88;background:rgba(0,18,8,.98);padding:36px 44px;max-width:560px;}
+.bbox h2{color:#00ff88;font-size:20px;letter-spacing:.17em;margin-bottom:16px;}
+.bbox p{color:#aaddcc;font-size:12px;line-height:1.9;margin-bottom:9px;}
+.bobj{color:#ffaa00;font-size:13px;border-left:3px solid #ffaa00;padding-left:11px;margin:13px 0;}
+.btn{display:inline-block;margin-top:18px;padding:10px 34px;background:#00ff8811;border:1px solid #00ff88;color:#00ff88;font-size:12px;letter-spacing:.18em;cursor:pointer;transition:all .15s;}
+.btn:hover{background:#00ff8830;}
+
+/* ── Result ── */
+#result{position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:300;display:none;align-items:center;justify-content:center;flex-direction:column;}
+#result.on{display:flex;}
+#rtitle{font-size:54px;font-weight:900;letter-spacing:.12em;margin-bottom:12px;}
+.rtok{color:#00ff88;text-shadow:0 0 40px #00ff8855;}
+.rtno{color:#ff4422;text-shadow:0 0 40px #ff442255;}
+#rsub{color:#888;font-size:12px;letter-spacing:.14em;margin-bottom:34px;}
+
+/* scanlines */
+body::after{content:'';position:fixed;inset:0;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,.04) 2px,rgba(0,0,0,.04) 4px);pointer-events:none;z-index:999;}
+</style>
+</head>
+<body>
+<!-- HUD -->
+<div class="panel" id="p-tl">
+  <div class="lb">ALTITUDE</div><div class="vl" id="h-alt">2000 FT</div>
+  <div class="lb">AIRSPEED</div><div class="vl" id="h-spd">--</div>
+  <div class="lb">VERT SPEED</div><div class="vl" id="h-vs">--</div>
+</div>
+<div class="panel" id="p-tr">
+  <div class="lb">MISSION</div><div class="vl" id="h-mis">--</div>
+  <div class="lb" id="lb-bom">BOMBS LEFT</div><div class="vl" id="h-bom" style="font-size:22px;color:#ff8844;">10 💣</div>
+  <div class="lb">FLARE</div><div class="vl" id="h-flare" style="font-size:22px;color:#ffee00;">∞ 🔥</div>
+  <div class="lb">TARGETS</div><div class="vl" id="h-tgt">--</div>
+</div>
+<div class="panel" id="p-bl">
+  <div class="lb">ROTTA</div><div class="vl" id="h-hdg">000°</div>
+  <div class="lb">THROTTLE</div><div class="vl" id="h-thr">80%</div>
+  <div class="lb">G-LOAD</div><div class="vl" id="h-g">1.0 G</div>
+</div>
+<div class="panel" id="p-br">
+  <div class="lb">VISUALE</div><div class="vl" id="h-view">CHASE</div>
+  <div class="lb">PITCH</div><div class="vl" id="h-pit">0°</div>
+  <div class="lb">ROLL</div><div class="vl" id="h-rol">0°</div>
+</div>
+
+<div id="compass"><span id="cmark">▼</span><div id="ctape">N &nbsp;&nbsp; NE &nbsp;&nbsp; E &nbsp;&nbsp; SE &nbsp;&nbsp; S &nbsp;&nbsp; SW &nbsp;&nbsp; W &nbsp;&nbsp; NW &nbsp;&nbsp; N</div></div>
+<div id="viewlbl">[ V = VISUALE &nbsp;|&nbsp; R = CONTROLS ]</div>
+
+<div id="xhair">
+  <svg width="40" height="40"><line x1="20" y1="3" x2="20" y2="16" stroke="#00ff88" stroke-width="1.5"/><line x1="20" y1="24" x2="20" y2="37" stroke="#00ff88" stroke-width="1.5"/><line x1="3" y1="20" x2="16" y2="20" stroke="#00ff88" stroke-width="1.5"/><line x1="24" y1="20" x2="37" y2="20" stroke="#00ff88" stroke-width="1.5"/><circle cx="20" cy="20" r="4" fill="none" stroke="#00ff88" stroke-width="1"/></svg>
+</div>
+<div id="bsight">
+  <svg width="100" height="100" viewBox="0 0 100 100">
+    <circle cx="50" cy="50" r="40" fill="none" stroke="#ff3300" stroke-width="1.5" stroke-dasharray="9 5"/>
+    <circle cx="50" cy="50" r="6" fill="none" stroke="#ff3300" stroke-width="2"/>
+    <line x1="50" y1="7" x2="50" y2="30" stroke="#ff3300" stroke-width="1.5"/>
+    <line x1="50" y1="70" x2="50" y2="93" stroke="#ff3300" stroke-width="1.5"/>
+    <line x1="7" y1="50" x2="30" y2="50" stroke="#ff3300" stroke-width="1.5"/>
+    <line x1="70" y1="50" x2="93" y2="50" stroke="#ff3300" stroke-width="1.5"/>
+    <text x="53" y="20" fill="#ff3300" font-size="7" font-family="Courier New">BOMB SIGHT</text>
+  </svg>
+</div>
+
+<!-- Target screen-edge arrows -->
+<div id="arrows"></div>
+
+<div id="notif"></div>
+
+<!-- Controls -->
+<div id="ctrl">
+  <div id="cbox">
+    <h2>CONTROLS DI VOLO</h2>
+    <div class="cr"><span class="ck">W</span><span class="cd">Muso GIÙ — picchiata / scendi</span></div>
+    <div class="cr"><span class="ck">S</span><span class="cd">Muso SU — cabrata / sali</span></div>
+    <div class="cr"><span class="ck">A</span><span class="cd">Vira a SINISTRA</span></div>
+    <div class="cr"><span class="ck">D</span><span class="cd">Vira a DESTRA</span></div>
+    <div class="cr"><span class="ck">↑</span><span class="cd">Throttle UP — più potenza</span></div>
+    <div class="cr"><span class="ck">↓</span><span class="cd">Throttle DOWN — meno potenza</span></div>
+    <div class="cr"><span class="ck">E</span><span class="cd">SGANCIA BOMBA</span></div>
+    <div class="cr"><span class="ck">F</span><span class="cd">MITRAGLIATRICE — fuoco continuo</span></div>
+    <div class="cr"><span class="ck">SPAZIO</span><span class="cd">🔥 FLARE — infiniti, deviano i missili</span></div>
+    <div class="cr"><span class="ck">G</span><span class="cd">💣 GRENADE — mission 09 only (∞)</span></div>
+    <div class="cr"><span class="ck">V</span><span class="cd">Cambia visuale (Chase / Cockpit)</span></div>
+    <div class="cr"><span class="ck">B</span><span class="cd">Bomb sight ON/OFF</span></div>
+    <div class="cr"><span class="ck">R</span><span class="cd">Apri / chiudi questa schermata</span></div>
+    <div class="cclose">— PRESS R TO CLOSE —</div>
+  </div>
+</div>
+
+<!-- Mission select -->
+<div id="msel">
+  <h1>B-2 STEALTH</h1>
+  <div class="sub">STRATEGIC BOMBER SIMULATION // CLASSIFIED</div>
+
+  <!-- Nickname area -->
+  <div id="nick-area">
+    <div id="nick-display" style="display:none">
+      <span id="nick-label"></span>
+      <span id="nick-stats"></span>
+      <span class="nick-change" onclick="showNickInput()">[ cambia ]</span>
+    </div>
+    <div id="nick-input-area">
+      <div id="nick-prompt">ENTER YOUR CALLSIGN:</div>
+      <div style="display:flex;gap:8px;align-items:center;margin-top:8px;">
+        <input id="nick-input" type="text" maxlength="16" placeholder="e.g. VIPER, ACE, GHOST..." autocomplete="off" spellcheck="false"/>
+        <div class="btn" onclick="saveNickname()">[ CONFIRM ]</div>
+      </div>
+      <div id="nick-error" style="color:#ff4422;font-size:10px;letter-spacing:.1em;margin-top:6px;min-height:14px;"></div>
+    </div>
+  </div>
+
+  <div id="mission-list">
+    <div class="mc" id="mc-0" onclick="selectMission(0)">
+      <div class="mn">MISSION 01</div><div class="mt">CITY STRIKE</div>
+      <div class="md">2 skyscrapers. No enemies. Perfect for learning.</div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:5px;">
+        <div class="mdf easy">● EASY</div><div class="mstatus" id="ms-0"></div>
+      </div>
+    </div>
+    <div class="mc" id="mc-1" onclick="selectMission(1)">
+      <div class="mn">MISSION 02</div><div class="mt">DOWNTOWN RAID</div>
+      <div class="md">4 urban targets. 2 enemy helicopters on patrol.</div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:5px;">
+        <div class="mdf easy">● EASY</div><div class="mstatus" id="ms-1"></div>
+      </div>
+    </div>
+    <div class="mc" id="mc-2" onclick="selectMission(2)">
+      <div class="mn">MISSION 03</div><div class="mt">AIRBASE ASSAULT</div>
+      <div class="md">Enemy airbase: hangar, control tower, fuel tanks, runway. 2 enemy jets.</div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:5px;">
+        <div class="mdf med">◆ MEDIUM</div><div class="mstatus" id="ms-2"></div>
+      </div>
+    </div>
+    <div class="mc" id="mc-3" onclick="selectMission(3)">
+      <div class="mn">MISSION 04</div><div class="mt">CONVOY INTERCEPT</div>
+      <div class="md">6 tanks near the river. Air escort: 1 jet + 2 helicopters.</div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:5px;">
+        <div class="mdf med">◆ MEDIUM</div><div class="mstatus" id="ms-3"></div>
+      </div>
+    </div>
+    <div class="mc" id="mc-4" onclick="selectMission(4)">
+      <div class="mn">MISSION 05</div><div class="mt">MEGACITY</div>
+      <div class="md">8 targets. 2 jets + 2 helicopters. Strong wind. Only the best survive.</div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:5px;">
+        <div class="mdf hard">▲ HARD</div><div class="mstatus" id="ms-4"></div>
+      </div>
+    </div>
+    <div class="mc" id="mc-5" onclick="selectMission(5)">
+      <div class="mn">MISSION 06</div><div class="mt">FLEET STRIKE</div>
+      <div class="md">Enemy fleet in open sea. 5 destroyers + 6 enemy aircraft. Use flares!</div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:5px;">
+        <div class="mdf hard">▲ HARD</div><div class="mstatus" id="ms-5"></div>
+      </div>
+    </div>
+    <div class="mc" id="mc-6" onclick="selectMission(6)">
+      <div class="mn">MISSION 07</div><div class="mt">WHITE HOUSE</div>
+      <div class="md">The White House with US flag. 8 helicopters, 4 tanks, total defense. The impossible mission.</div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:5px;">
+        <div class="mdf hard" style="color:#ff0055;text-shadow:0 0 8px #ff005566;">💀 LEGENDARY</div><div class="mstatus" id="ms-6"></div>
+      </div>
+    </div>
+    <div class="mc" id="mc-7" onclick="selectMission(7)">
+      <div class="mn">MISSION 08</div><div class="mt">USS FLEET</div>
+      <div class="md">Aircraft carrier + 4 ships + 3 submarines. Enemy jets launch from the carrier. American flag on every ship.</div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:5px;">
+        <div class="mdf hard" style="color:#ff0055;text-shadow:0 0 8px #ff005566;">💀 LEGENDARY</div><div class="mstatus" id="ms-7"></div>
+      </div>
+    </div>
+    <div class="mc" id="mc-8" onclick="selectMission(8)">
+      <div class="mn">MISSION 09</div><div class="mt">OPERATION FOREST</div>
+      <div class="md">A Black Hawk takes you to 1500 ft above the forest. Automatic parachute. Land and destroy the enemy base with unlimited grenades.</div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:5px;">
+        <div class="mdf hard" style="color:#ff0055;text-shadow:0 0 8px #ff005566;">💀 LEGENDARY</div><div class="mstatus" id="ms-8"></div>
+      </div>
+    </div>
+    <div class="mc" id="mc-9" onclick="selectMission(9)">
+      <div class="mn">MISSION 10</div><div class="mt">OPERATION EAGLE</div>
+      <div class="md">The Italian Prime Minister is held captive. Black Hawk at 1500ft, parachute in, infiltrate the prison. Eliminate the guards, free him and escort him to the Black Hawk.</div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:5px;">
+        <div class="mdf hard" style="color:#ff0055;text-shadow:0 0 8px #ff005566;">💀 LEGENDARY</div><div class="mstatus" id="ms-9"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Briefing -->
+<div id="brief">
+  <div class="bbox">
+    <h2 id="b-title">BRIEFING</h2>
+    <p id="b-text"></p>
+    <div class="bobj" id="b-obj"></div>
+    <p style="color:#445544;font-size:11px;">Targets are marked with red arrows on screen. Press R for controls.</p>
+    <div class="btn" onclick="startMission()">[ START MISSION ]</div>
+  </div>
+</div>
+
+<!-- Para HUD -->
+<div id="para-hud" style="display:none;position:fixed;bottom:30px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.75);border:1px solid #00ff88;border-top:2px solid #00ff88;padding:10px 28px;z-index:50;text-align:center;">
+  <div id="para-phase" style="color:#00ff88;font-size:13px;letter-spacing:.15em;font-family:'Courier New',monospace;"></div>
+</div>
+
+<!-- Result -->
+<div id="result">
+  <div id="rtitle">—</div>
+  <div id="rsub">—</div>
+  <div class="btn" onclick="toMenu()" style="pointer-events:all;">[ MAIN MENU ]</div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// ═══════════════════════════════════════════
+// NICKNAME + PROGRESS STORAGE
+// ═══════════════════════════════════════════
+const NUM_MISSIONS=10;
+let currentNick=null;
+// progress[i] = 'none' | 'fail' | 'win'
+let progress=Array(NUM_MISSIONS).fill('none');
+
+function loadProgress(nick){
+  try{
+    const raw=localStorage.getItem('b2:pilot:'+nick.toLowerCase());
+    if(raw){
+      const d=JSON.parse(raw);
+      progress=d.progress||Array(NUM_MISSIONS).fill('none');
+    } else {
+      progress=Array(NUM_MISSIONS).fill('none');
+    }
+  } catch(e){ progress=Array(NUM_MISSIONS).fill('none'); }
+}
+
+function saveProgress(){
+  if(!currentNick)return;
+  try{
+    localStorage.setItem('b2:pilot:'+currentNick.toLowerCase(), JSON.stringify({progress}));
+  } catch(e){}
+}
+
+function listAllNicks(){
+  const nicks=[];
+  try{
+    for(let i=0;i<localStorage.length;i++){
+      const k=localStorage.key(i);
+      if(k&&k.startsWith('b2:pilot:')) nicks.push(k.replace('b2:pilot:',''));
+    }
+  } catch(e){}
+  return nicks;
+}
+
+function saveNickname(){
+  const inp=document.getElementById('nick-input');
+  const errEl=document.getElementById('nick-error');
+  const raw=inp.value.trim().toUpperCase().replace(/[^A-Z0-9_-]/g,'');
+  if(raw.length<2){errEl.textContent='CALLSIGN TOO SHORT — MINIMUM 2 CHARACTERS';return;}
+  const allNicks=listAllNicks();
+  const lc=raw.toLowerCase();
+  if(currentNick!==raw.toUpperCase() && allNicks.includes(lc)){
+    errEl.textContent='⚠ CALLSIGN ALREADY IN USE — CHOOSE ANOTHER';
+    inp.value='';inp.focus();return;
+  }
+  errEl.textContent='';
+  currentNick=raw;
+  // save nickname preference locally
+  try{ localStorage.setItem('b2:my-nick',raw); } catch(e){}
+  loadProgress(raw);
+  saveProgress();
+  showNickDisplay();
+  renderProgress();
+}
+
+function showNickDisplay(){
+  document.getElementById('nick-input-area').style.display='none';
+  document.getElementById('nick-display').style.display='flex';
+  const wins=progress.filter(p=>p==='win').length;
+  const fails=progress.filter(p=>p==='fail').length;
+  const grays=progress.filter(p=>p==='none').length;
+  document.getElementById('nick-label').textContent='✈ '+currentNick;
+  document.getElementById('nick-stats').textContent=
+    `✅ ${wins}  ❌ ${fails}  ○ ${grays}`;
+}
+
+function showNickInput(){
+  document.getElementById('nick-display').style.display='none';
+  document.getElementById('nick-input-area').style.display='flex';
+  document.getElementById('nick-error').textContent='';
+  document.getElementById('nick-input').value=currentNick||'';
+  document.getElementById('nick-input').focus();
+}
+
+function renderProgress(){
+  for(let i=0;i<NUM_MISSIONS;i++){
+    const card=document.getElementById('mc-'+i);
+    const badge=document.getElementById('ms-'+i);
+    if(!card||!badge)continue;
+    card.classList.remove('win','fail');
+    badge.classList.remove('win','fail');
+    const st=progress[i];
+    if(st==='win'){
+      card.classList.add('win');
+      badge.classList.add('win');
+      badge.textContent='✅ COMPLETED';
+    } else if(st==='fail'){
+      card.classList.add('fail');
+      badge.classList.add('fail');
+      badge.textContent='❌ FAILED';
+    } else {
+      badge.textContent='○ NOT PLAYED';
+      badge.style.color='#445544';
+    }
+  }
+  // update stats
+  if(currentNick){
+    const wins=progress.filter(p=>p==='win').length;
+    const fails=progress.filter(p=>p==='fail').length;
+    const grays=progress.filter(p=>p==='none').length;
+    const s=document.getElementById('nick-stats');
+    if(s)s.textContent=`✅ ${wins}  ❌ ${fails}  ○ ${grays}`;
+  }
+}
+
+function recordMissionResult(idx,won){
+  // only upgrade: none→win/fail, fail→win. Never downgrade win.
+  const cur=progress[idx];
+  if(cur==='win') return; // already won, don't change
+  if(won||cur==='none'){
+    progress[idx]=won?'win':'fail';
+    saveProgress();
+    renderProgress();
+  }
+}
+
+// ── Init on load ──
+function initStorage(){
+  try{
+    const saved=localStorage.getItem('b2:my-nick');
+    if(saved){
+      currentNick=saved;
+      loadProgress(currentNick);
+      showNickDisplay();
+    }
+  } catch(e){ /* no saved nick */ }
+  renderProgress();
+  document.getElementById('nick-input').addEventListener('keydown',e=>{
+    if(e.key==='Enter')saveNickname();
+  });
+}
+initStorage();
+
+// ═══════════════════════════════════════════
+// RENDERER + SCENE
+// ═══════════════════════════════════════════
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(innerWidth,innerHeight);
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.1;
+document.body.appendChild(renderer.domElement);
+
+const scene=new THREE.Scene();
+scene.fog=new THREE.FogExp2(0x8ab4d4,.0008);
+const clock=new THREE.Clock();
+
+// FIXED CHASE CAMERA — no lerp, snaps directly to position
+const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.5,8000);
+
+// ═══════════════════════════════════════════
+// LIGHTS
+// ═══════════════════════════════════════════
+scene.add(new THREE.AmbientLight(0x5577aa,.8));
+const sun=new THREE.DirectionalLight(0xfff5e0,2.2);
+sun.position.set(300,700,200);sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);
+sun.shadow.camera.left=-700;sun.shadow.camera.right=700;
+sun.shadow.camera.top=700;sun.shadow.camera.bottom=-700;
+sun.shadow.camera.far=2500;
+scene.add(sun);
+scene.add(new THREE.HemisphereLight(0x9acfee,0x4a7a3a,.5));
+
+// ═══════════════════════════════════════════
+// SKY
+// ═══════════════════════════════════════════
+(()=>{
+  const m=new THREE.ShaderMaterial({
+    uniforms:{top:{value:new THREE.Color(0x08192e)},bot:{value:new THREE.Color(0x5fa8d3)}},
+    vertexShader:`varying float vy;void main(){vy=position.y;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader:`uniform vec3 top,bot;varying float vy;void main(){float t=clamp((vy+100.)/3500.,0.,1.);gl_FragColor=vec4(mix(bot,top,t),1.);}`,
+    side:THREE.BackSide
+  });
+  scene.add(new THREE.Mesh(new THREE.SphereGeometry(4000,24,12),m));
+})();
+
+// clouds
+const cmat=new THREE.MeshStandardMaterial({color:0xffffff,transparent:true,opacity:.9,roughness:1});
+for(let i=0;i<30;i++){
+  const g=new THREE.Group();
+  for(let j=0;j<4+Math.floor(Math.random()*5);j++){
+    const r=10+Math.random()*26;
+    const p=new THREE.Mesh(new THREE.SphereGeometry(r,6,4),cmat);
+    p.position.set((Math.random()-.5)*60,(Math.random()-.5)*18,(Math.random()-.5)*60);
+    g.add(p);
+  }
+  g.position.set((Math.random()-.5)*1600,600+Math.random()*300,(Math.random()-.5)*1600);
+  scene.add(g);
+}
+
+// ═══════════════════════════════════════════
+// DISTANT MOUNTAINS — isolated peaks scattered around valley
+// ═══════════════════════════════════════════
+(()=>{
+  const rockMat =new THREE.MeshStandardMaterial({color:0x6a5e4e,roughness:1,metalness:0});
+  const snowMat =new THREE.MeshStandardMaterial({color:0xdde8f2,roughness:.9,metalness:0});
+  const darkMat =new THREE.MeshStandardMaterial({color:0x3d3428,roughness:1,metalness:0});
+
+  // Each mountain is an isolated peak — random position outside valley, random size
+  const peaks=[
+    // [x, z, height, baseRadius]  — all outside valley radius ~250
+    [-820, -600, 490, 200],
+    [ 950, -550, 420, 175],
+    [-300, -980, 550, 230],
+    [ 200, -920, 380, 160],
+    [ 700, -800, 460, 195],
+    [-700,  750, 510, 210],
+    [ 850,  680, 370, 155],
+    [-950,  300, 440, 185],
+    [ 900,  400, 400, 170],
+    [-400,  850, 480, 205],
+    [ 100,  950, 430, 180],
+    [-650, -200, 390, 165],
+    [ 750, -300, 350, 150],
+    [-150, -750, 520, 220],
+    [ 450,  700, 360, 155],
+  ];
+
+  peaks.forEach(([px,pz,h,br])=>{
+    // slight random offset so they don't look too placed
+    const ox=(Math.random()-.5)*80, oz=(Math.random()-.5)*80;
+    const x=px+ox, z=pz+oz;
+
+    // Main cone — irregular segments for rocky look
+    const segs=6+Math.floor(Math.random()*3);
+    const peak=new THREE.Mesh(new THREE.ConeGeometry(br,h,segs,1),rockMat);
+    peak.position.set(x, h*.5, z);
+    peak.rotation.y=Math.random()*Math.PI;
+    scene.add(peak);
+
+    // Snow cap
+    const sh=h*.28+Math.random()*h*.08;
+    const sr=br*(sh/h)*1.2;
+    const snow=new THREE.Mesh(new THREE.ConeGeometry(sr,sh,segs,1),snowMat);
+    snow.position.set(x, h-sh*.3, z);
+    snow.rotation.y=peak.rotation.y+.3;
+    scene.add(snow);
+
+    // ONE secondary bump off to the side — makes it look like a real isolated mountain
+    const bh=h*(0.35+Math.random()*.2);
+    const br2=br*(0.3+Math.random()*.15);
+    const ang=Math.random()*Math.PI*2;
+    const bx=x+Math.cos(ang)*br*.55, bz=z+Math.sin(ang)*br*.55;
+    const bump=new THREE.Mesh(new THREE.ConeGeometry(br2,bh,5,1),darkMat);
+    bump.position.set(bx, bh*.5, bz);
+    bump.rotation.y=Math.random()*Math.PI;
+    scene.add(bump);
+  });
+})();
+// ═══════════════════════════════════════════
+function buildB2(){
+  const root=new THREE.Group();
+  const dark=new THREE.MeshStandardMaterial({color:0x181818,roughness:.82,metalness:.25});
+  const vdark=new THREE.MeshStandardMaterial({color:0x0d0d0d,roughness:.9,metalness:.1});
+  const glass=new THREE.MeshStandardMaterial({color:0x2a3d55,roughness:.05,metalness:.9,transparent:true,opacity:.65});
+  const glow=new THREE.MeshBasicMaterial({color:0xff6600});
+
+  // ─ fuselage spine ─
+  const spine=new THREE.Mesh(new THREE.BoxGeometry(3.2,1.2,16),dark);
+  spine.position.set(0,.2,0);spine.castShadow=true;root.add(spine);
+
+  // ─ nose cone ─
+  const nose=new THREE.Mesh(new THREE.ConeGeometry(1.3,5,6),dark);
+  nose.rotation.z=Math.PI/2;nose.position.set(0,.1,-10.5);nose.castShadow=true;root.add(nose);
+
+  // ─ cockpit ─
+  const ck=new THREE.Mesh(new THREE.SphereGeometry(1.35,10,6,0,Math.PI*2,0,Math.PI/2),glass);
+  ck.position.set(0,1.1,-6);ck.scale.set(1.6,.62,1.9);root.add(ck);
+
+  // ─ wing panels (B-2 flying wing) ─
+  function makeWing(s){
+    // shape in XZ plane (X = span, Z = chord)
+    const sh=new THREE.Shape();
+    sh.moveTo(s*1.5, -9);      // root leading
+    sh.lineTo(s*12,  -3);
+    sh.lineTo(s*26,   0);
+    sh.lineTo(s*33,   2);      // tip
+    sh.lineTo(s*31,   4);
+    // sawtooth trailing edge — B-2 signature
+    sh.lineTo(s*27,   3);
+    sh.lineTo(s*23,   7);
+    sh.lineTo(s*18,   5);
+    sh.lineTo(s*13,   8.5);
+    sh.lineTo(s*7,    6);
+    sh.lineTo(s*1.5,  8);
+    sh.closePath();
+    const geo=new THREE.ExtrudeGeometry(sh,{depth:.65,bevelEnabled:false});
+    const m=new THREE.Mesh(geo,dark);
+    m.rotation.x=Math.PI/2;m.position.y=-.32;m.castShadow=true;
+    return m;
+  }
+  root.add(makeWing(1));root.add(makeWing(-1));
+
+  // ─ engine pods ─
+  const exPos=[[-5.5,0.5],[-.8,.5],[.8,.5],[5.5,.5]];
+  exPos.forEach(([x,y])=>{
+    const pod=new THREE.Mesh(new THREE.CylinderGeometry(.82,.98,5.5,8),vdark);
+    pod.rotation.z=Math.PI/2;pod.position.set(x,y,1.8);root.add(pod);
+    // nozzle glow
+    const ex=new THREE.Mesh(new THREE.CircleGeometry(.78,8),glow);
+    ex.rotation.y=x>0?-Math.PI/2:Math.PI/2;
+    ex.position.set(x+(x>0?2.85:-2.85),y,1.8);root.add(ex);
+  });
+
+  // ─ belly ─
+  const belly=new THREE.Mesh(new THREE.SphereGeometry(1.4,8,4,0,Math.PI*2,Math.PI/2,Math.PI/2),vdark);
+  belly.rotation.x=Math.PI;belly.scale.set(1,.35,5.2);belly.position.set(0,-.68,0);root.add(belly);
+
+  // ─ bomb bay panel ─
+  const bay=new THREE.Mesh(new THREE.BoxGeometry(2.2,.1,5.5),vdark);bay.position.set(0,-.7,0);root.add(bay);
+
+  // ─ wing gun barrels (2 per side, visible under wing) ─
+  const gunMat=new THREE.MeshStandardMaterial({color:0x111111,roughness:.4,metalness:.9});
+  const muzzleMat=new THREE.MeshStandardMaterial({color:0x333333,roughness:.3,metalness:1});
+  [[-8,-1],[-13,-1],[8,-1],[13,-1]].forEach(([x,side])=>{
+    // barrel cylinder — long and thin
+    const barrel=new THREE.Mesh(new THREE.CylinderGeometry(.09,.09,3.2,6),gunMat);
+    barrel.rotation.x=Math.PI/2;
+    barrel.position.set(x,-.45,-1.2); // under wing, pointing forward
+    root.add(barrel);
+    // muzzle brake (wider tip)
+    const muzzle=new THREE.Mesh(new THREE.CylinderGeometry(.16,.1,.35,6),muzzleMat);
+    muzzle.rotation.x=Math.PI/2;
+    muzzle.position.set(x,-.45,-2.75);
+    root.add(muzzle);
+    // housing block on top of barrel
+    const housing=new THREE.Mesh(new THREE.BoxGeometry(.35,.25,1.4),gunMat);
+    housing.position.set(x,-.3,-1.2);
+    root.add(housing);
+  });
+
+  root.scale.setScalar(.82);
+  return root;
+}
+
+// ═══════════════════════════════════════════
+// TERRAIN
+// ═══════════════════════════════════════════
+let terrMesh=null,terrGeo=null,terrObjs=[];
+
+// ── TERRAIN: flat valley in center, mountains only at edges ──
+// Valley floor = 0, mountains rise beyond radius ~280 from center
+function valleyHeight(x,z){
+  // distance from center of valley
+  const r=Math.sqrt(x*x+z*z);
+  // flat floor inside r<220, smooth rise beyond
+  const mountainStart=220;
+  const mountainFactor=Math.max(0,(r-mountainStart)/180); // 0 at floor, 1 far out
+  const mf=mountainFactor*mountainFactor; // ease in
+  // mountain ridges using trig, only scaled by mf
+  const ridges=(Math.sin(x*.018+1.2)*0.5+0.5)*(Math.cos(z*.022+0.8)*0.5+0.5);
+  const base=mf*260 + ridges*mf*140;
+  // small ground detail noise (flat floor stays near 0)
+  const flatNoise=(Math.sin(x*.08)*Math.cos(z*.09)+Math.sin(x*.13+z*.07))*1.2*(1-Math.min(1,mf*3));
+  return Math.max(0, base+flatNoise);
+}
+
+function buildTerrain(mi){
+  if(terrMesh)scene.remove(terrMesh);
+  terrObjs.forEach(o=>scene.remove(o));terrObjs.length=0;
+  // large terrain, fine grid for smooth mountains
+  terrGeo=new THREE.PlaneGeometry(1200,1200,180,180);
+  terrGeo.rotateX(-Math.PI/2);
+  const pos=terrGeo.attributes.position;
+  const cols=[];
+  for(let i=0;i<pos.count;i++){
+    const x=pos.getX(i),z=pos.getZ(i);
+    const y=valleyHeight(x,z);
+    pos.setY(i,y);
+    // color: valley=green, slopes=brown, peaks=grey/white
+    const t=y/260;
+    if(t<.02)      cols.push(.18,.52,.14); // bright valley grass
+    else if(t<.12) cols.push(.22,.42,.15); // dark grass
+    else if(t<.40) cols.push(.42,.36,.22); // dirt/scrub
+    else if(t<.72) cols.push(.55,.48,.35); // rock
+    else           cols.push(.82,.82,.85); // snow peak
+  }
+  terrGeo.computeVertexNormals();
+  terrGeo.setAttribute('color',new THREE.Float32BufferAttribute(cols,3));
+  terrMesh=new THREE.Mesh(terrGeo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.92,metalness:0}));
+  terrMesh.receiveShadow=true;
+  scene.add(terrMesh);
+}
+
+// Precise terrain height by sampling geometry (used for bombs/ground crash)
+// Fast O(1) terrain height lookup using grid math
+// Grid is 180x180 verts over 1200x1200 world units
+const TERR_GRID=180, TERR_SIZE=1200;
+function terrY(x,z){
+  if(!terrGeo)return 0;
+  const pos=terrGeo.attributes.position;
+  const n=TERR_GRID+1; // verts per side = 181
+  // map world coords to grid index
+  const gx=Math.round((x/TERR_SIZE+0.5)*TERR_GRID);
+  const gz=Math.round((z/TERR_SIZE+0.5)*TERR_GRID);
+  const cx=Math.max(0,Math.min(TERR_GRID,gx));
+  const cz=Math.max(0,Math.min(TERR_GRID,gz));
+  return pos.getY(cz*n+cx);
+}
+
+// ═══════════════════════════════════════════
+// BUILDINGS
+// ═══════════════════════════════════════════
+function makeFarmhouse(){
+  const g=new THREE.Group();
+  const wall=new THREE.MeshStandardMaterial({color:0xd4a060,roughness:.85});
+  const roof=new THREE.MeshStandardMaterial({color:0x8b3020,roughness:.9});
+  const win=new THREE.MeshStandardMaterial({color:0x99bbdd,roughness:.2,metalness:.5});
+  // body
+  const b=new THREE.Mesh(new THREE.BoxGeometry(9,5.5,11),wall);b.position.y=2.75;b.castShadow=true;g.add(b);
+  // roof
+  const r=new THREE.Mesh(new THREE.CylinderGeometry(0,7,4.5,4),roof);r.rotation.y=Math.PI/4;r.position.y=7.5;r.castShadow=true;g.add(r);
+  // windows
+  [-2.8,2.8].forEach(x=>{const w=new THREE.Mesh(new THREE.BoxGeometry(1.6,1.6,.12),win);w.position.set(x,3,5.56);g.add(w);});
+  // door
+  const door=new THREE.Mesh(new THREE.BoxGeometry(2,3.2,.12),new THREE.MeshStandardMaterial({color:0x5a2808}));door.position.set(0,1.6,5.56);g.add(door);
+  // chimney
+  const ch=new THREE.Mesh(new THREE.BoxGeometry(1.1,3.5,1.1),wall);ch.position.set(2.5,9,-1);g.add(ch);
+  // fence
+  for(let i=-5;i<=5;i+=2){const fp=new THREE.Mesh(new THREE.BoxGeometry(.2,1.2,.2),new THREE.MeshStandardMaterial({color:0x8b6020}));fp.position.set(i,.6,7.5);g.add(fp);}
+  // target marker — BIG RED BEACON on roof
+  const beacon=new THREE.Mesh(new THREE.CylinderGeometry(.4,.4,20,6),new THREE.MeshBasicMaterial({color:0xff2200}));
+  beacon.position.set(0,8,0);g.add(beacon);
+  const top=new THREE.Mesh(new THREE.SphereGeometry(1.2,8,6),new THREE.MeshBasicMaterial({color:0xff4400}));
+  top.position.set(0,19,0);g.add(top);
+  return g;
+}
+function makeBarn(){
+  const g=new THREE.Group();
+  const mat=new THREE.MeshStandardMaterial({color:0x8b2500,roughness:.9});
+  const rmat=new THREE.MeshStandardMaterial({color:0x2a2a2a,roughness:.95});
+  const b=new THREE.Mesh(new THREE.BoxGeometry(13,7,15),mat);b.position.y=3.5;b.castShadow=true;g.add(b);
+  const r=new THREE.Mesh(new THREE.CylinderGeometry(0,9,6,4),rmat);r.rotation.y=Math.PI/4;r.position.y=9.5;r.castShadow=true;g.add(r);
+  const bdoor=new THREE.Mesh(new THREE.BoxGeometry(4,5,.15),new THREE.MeshStandardMaterial({color:0x4a1800}));bdoor.position.set(0,2.5,7.56);g.add(bdoor);
+  // beacon
+  const beacon=new THREE.Mesh(new THREE.CylinderGeometry(.4,.4,20,6),new THREE.MeshBasicMaterial({color:0xff2200}));beacon.position.set(0,9,0);g.add(beacon);
+  const top=new THREE.Mesh(new THREE.SphereGeometry(1.2,8,6),new THREE.MeshBasicMaterial({color:0xff4400}));top.position.set(0,20,0);g.add(top);
+  return g;
+}
+function makeFactory(){
+  const g=new THREE.Group();
+  const wall=new THREE.MeshStandardMaterial({color:0x556677,roughness:.9});
+  const roof=new THREE.MeshStandardMaterial({color:0x334455,roughness:.95});
+  const win=new THREE.MeshStandardMaterial({color:0xffee88,roughness:.1,metalness:.8,emissive:0xffcc00,emissiveIntensity:.3});
+  // main building — large and flat
+  const main=new THREE.Mesh(new THREE.BoxGeometry(30,10,20),wall);main.position.y=5;main.castShadow=true;g.add(main);
+  // flat roof
+  const rfm=new THREE.Mesh(new THREE.BoxGeometry(30,0.5,20),roof);rfm.position.y=10.25;g.add(rfm);
+  // side wing
+  const wing=new THREE.Mesh(new THREE.BoxGeometry(15,8,18),wall);wing.position.set(-22,4,0);wing.castShadow=true;g.add(wing);
+  const rfW=new THREE.Mesh(new THREE.BoxGeometry(15,0.5,18),roof);rfW.position.set(-22,8.25,0);g.add(rfW);
+  // chimneys (tall, very visible)
+  [[-8,0],[0,0],[8,0]].forEach(([x,z])=>{
+    const ch=new THREE.Mesh(new THREE.CylinderGeometry(1,1.3,18,8),new THREE.MeshStandardMaterial({color:0x444444,roughness:.95}));
+    ch.position.set(x,19,z);ch.castShadow=true;g.add(ch);
+    // smoke top ring
+    const top=new THREE.Mesh(new THREE.CylinderGeometry(1.4,1,1.2,8),new THREE.MeshStandardMaterial({color:0x222222}));
+    top.position.set(x,28.5,z);g.add(top);
+  });
+  // windows row
+  for(let i=-12;i<=12;i+=4){
+    const w=new THREE.Mesh(new THREE.BoxGeometry(2.5,2,.12),win);w.position.set(i,6,10.06);g.add(w);
+  }
+  // beacon
+  const bk=new THREE.Mesh(new THREE.CylinderGeometry(.5,.5,18,6),new THREE.MeshBasicMaterial({color:0xff2200}));bk.position.set(0,19,0);g.add(bk);
+  const btop=new THREE.Mesh(new THREE.SphereGeometry(1.4,8,6),new THREE.MeshBasicMaterial({color:0xff4400}));btop.position.set(0,28,0);g.add(btop);
+  return g;
+}
+
+function makeFootballField(){
+  const g=new THREE.Group();
+  // grass
+  const grass=new THREE.Mesh(new THREE.BoxGeometry(100,0.4,55),new THREE.MeshStandardMaterial({color:0x2d8a2d,roughness:.95}));
+  grass.position.y=0.2;g.add(grass);
+  // field lines (white stripes)
+  const lineMat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.8});
+  // sidelines
+  [-27,27].forEach(z=>{const l=new THREE.Mesh(new THREE.BoxGeometry(100,.1,.5),lineMat);l.position.set(0,.42,z);g.add(l);});
+  // endlines
+  [-49,49].forEach(x=>{const l=new THREE.Mesh(new THREE.BoxGeometry(.5,.1,55),lineMat);l.position.set(x,.42,0);g.add(l);});
+  // yard lines every 10
+  for(let x=-40;x<=40;x+=10){const l=new THREE.Mesh(new THREE.BoxGeometry(.4,.1,55),lineMat);l.position.set(x,.42,0);g.add(l);}
+  // goalposts (yellow, very tall)
+  const postMat=new THREE.MeshStandardMaterial({color:0xffdd00,roughness:.4,metalness:.6});
+  [-49,49].forEach(x=>{
+    const pole=new THREE.Mesh(new THREE.CylinderGeometry(.4,.4,14,8),postMat);pole.position.set(x,7,0);g.add(pole);
+    const bar=new THREE.Mesh(new THREE.CylinderGeometry(.3,.3,11,8),postMat);bar.rotation.z=Math.PI/2;bar.position.set(x,12,0);g.add(bar);
+    [-5,5].forEach(z=>{const up=new THREE.Mesh(new THREE.CylinderGeometry(.3,.3,8,8),postMat);up.position.set(x,16.5+x*.0,z+(z>0?-.5:.5));g.add(up);});
+  });
+  // bleachers
+  [-28,28].forEach(z=>{
+    const bl=new THREE.Mesh(new THREE.BoxGeometry(90,3,8),new THREE.MeshStandardMaterial({color:0xcc3322,roughness:.9}));
+    bl.position.set(0,1.5,z+(z>0?4:-4));bl.castShadow=true;g.add(bl);
+  });
+  // beacon
+  const bk=new THREE.Mesh(new THREE.CylinderGeometry(.5,.5,20,6),new THREE.MeshBasicMaterial({color:0xff2200}));bk.position.set(0,10,0);g.add(bk);
+  const btop=new THREE.Mesh(new THREE.SphereGeometry(1.4,8,6),new THREE.MeshBasicMaterial({color:0xff4400}));btop.position.set(0,20,0);g.add(btop);
+  return g;
+}
+
+function makeSkyscraper(){
+  const g=new THREE.Group();
+  // Random height between 60-120m — very tall, unmissable
+  const h=70+Math.floor(Math.random()*60);
+  const w=18+Math.floor(Math.random()*10);
+  const wallMat=new THREE.MeshStandardMaterial({color:0x336699,roughness:.3,metalness:.7});
+  const darkMat=new THREE.MeshStandardMaterial({color:0x223355,roughness:.4,metalness:.6});
+  const glowMat=new THREE.MeshStandardMaterial({color:0xffee88,roughness:.1,metalness:.5,emissive:0xffcc00,emissiveIntensity:.4});
+
+  // main tower
+  const tower=new THREE.Mesh(new THREE.BoxGeometry(w,h,w),wallMat);
+  tower.position.y=h/2; tower.castShadow=true; g.add(tower);
+
+  // window strips
+  for(let y=8;y<h-5;y+=8){
+    const strip=new THREE.Mesh(new THREE.BoxGeometry(w+.2,.8,w+.2),glowMat);
+    strip.position.y=y; g.add(strip);
+  }
+  // setback top section
+  const top=new THREE.Mesh(new THREE.BoxGeometry(w*.6,h*.2,w*.6),darkMat);
+  top.position.y=h+h*.1; top.castShadow=true; g.add(top);
+  // antenna spire
+  const spire=new THREE.Mesh(new THREE.CylinderGeometry(.5,1,30,6),new THREE.MeshStandardMaterial({color:0xaaaaaa,metalness:.9}));
+  spire.position.y=h+h*.2+15; g.add(spire);
+  // beacon light on top
+  const bk=new THREE.Mesh(new THREE.SphereGeometry(2,8,6),new THREE.MeshBasicMaterial({color:0xff2200}));
+  bk.position.y=h+h*.2+31; g.add(bk);
+  return g;
+}
+
+function makeStadium(){
+  const g=new THREE.Group();
+  // Oval bowl — huge, 120m x 80m
+  const grassMat=new THREE.MeshStandardMaterial({color:0x22aa33,roughness:.9});
+  const concreteMat=new THREE.MeshStandardMaterial({color:0x888888,roughness:.95});
+  const seatMat=new THREE.MeshStandardMaterial({color:0xcc2222,roughness:.9});
+
+  // grass pitch
+  const pitch=new THREE.Mesh(new THREE.BoxGeometry(110,1,70),grassMat);
+  pitch.position.y=.5; g.add(pitch);
+
+  // field markings
+  const white=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.8});
+  // centre circle (flat ring on ground)
+  const cc=new THREE.Mesh(new THREE.RingGeometry(10,12,32),white);
+  cc.rotation.x=-Math.PI/2; cc.position.y=1.06; g.add(cc);
+  // halfway line
+  const hl=new THREE.Mesh(new THREE.BoxGeometry(.5,1,70),white);hl.position.y=1.05;g.add(hl);
+
+  // Stands — 4 sides, tiered bleachers
+  const stands=[
+    {w:110,d:16,x:0,z:47,r:0},
+    {w:110,d:16,x:0,z:-47,r:0},
+    {w:16,d:70,x:60,z:0,r:0},
+    {w:16,d:70,x:-60,z:0,r:0},
+  ];
+  stands.forEach(s=>{
+    for(let tier=0;tier<4;tier++){
+      const bl=new THREE.Mesh(new THREE.BoxGeometry(s.w,3,s.d*.6),seatMat);
+      bl.position.set(s.x, 3+tier*3, s.z+(s.z>0?-(tier*1.5):tier*1.5));
+      bl.castShadow=true; g.add(bl);
+    }
+    // concrete outer wall
+    const wall=new THREE.Mesh(new THREE.BoxGeometry(s.w,18,3),concreteMat);
+    wall.position.set(s.x,9,s.z+(s.z>0?9:-9));
+    wall.castShadow=true; g.add(wall);
+  });
+
+  // roof trusses
+  [55,-55].forEach(z=>{
+    const truss=new THREE.Mesh(new THREE.BoxGeometry(110,2,4),new THREE.MeshStandardMaterial({color:0x999999,metalness:.8}));
+    truss.position.set(0,22,z*.85); g.add(truss);
+  });
+
+  // floodlight towers (4 corners) — tall and bright
+  [[-55,55],[55,55],[-55,-55],[55,-55]].forEach(([x,z])=>{
+    const pole=new THREE.Mesh(new THREE.CylinderGeometry(.8,.8,30,6),new THREE.MeshStandardMaterial({color:0xaaaaaa,metalness:.8}));
+    pole.position.set(x,15,z); g.add(pole);
+    const light=new THREE.Mesh(new THREE.BoxGeometry(8,2,4),new THREE.MeshBasicMaterial({color:0xffffcc}));
+    light.position.set(x,31,z); g.add(light);
+  });
+
+  // beacon
+  const bk=new THREE.Mesh(new THREE.CylinderGeometry(.5,.5,25,6),new THREE.MeshBasicMaterial({color:0xff2200}));
+  bk.position.set(0,13,0); g.add(bk);
+  const btop=new THREE.Mesh(new THREE.SphereGeometry(1.8,8,6),new THREE.MeshBasicMaterial({color:0xff4400}));
+  btop.position.set(0,26,0); g.add(btop);
+  return g;
+}
+
+
+function makeFortress(){
+  const g=new THREE.Group();
+  const t2=new THREE.MeshStandardMaterial({color:0x555555,roughness:.95});
+  const b=new THREE.Mesh(new THREE.BoxGeometry(16,9,16),mat);b.position.y=4.5;b.castShadow=true;g.add(b);
+  [[-7,-7],[7,-7],[-7,7],[7,7]].forEach(([x,z])=>{
+    const t=new THREE.Mesh(new THREE.CylinderGeometry(2.2,2.2,13,8),mat);t.position.set(x,6.5,z);t.castShadow=true;g.add(t);
+    const tc=new THREE.Mesh(new THREE.CylinderGeometry(0,2.8,3,8),t2);tc.position.set(x,13.5,z);g.add(tc);
+  });
+  const beacon=new THREE.Mesh(new THREE.CylinderGeometry(.4,.4,22,6),new THREE.MeshBasicMaterial({color:0xff2200}));beacon.position.set(0,11,0);g.add(beacon);
+  const top=new THREE.Mesh(new THREE.SphereGeometry(1.2,8,6),new THREE.MeshBasicMaterial({color:0xff4400}));top.position.set(0,23,0);g.add(top);
+  return g;
+}
+
+// ═══════════════════════════════════════════
+// AIRBASE BUILDINGS
+// ═══════════════════════════════════════════
+function makeHangar(){
+  const g=new THREE.Group();
+  const mat=new THREE.MeshStandardMaterial({color:0x8899aa,roughness:.8,metalness:.3});
+  const roof=new THREE.MeshStandardMaterial({color:0x667788,roughness:.7,metalness:.4});
+  // main hangar body
+  const body=new THREE.Mesh(new THREE.BoxGeometry(40,12,25),mat);body.position.y=6;g.add(body);
+  // curved roof (approximated with stretched cylinder half)
+  const roofM=new THREE.Mesh(new THREE.CylinderGeometry(13,13,40,12,1,false,0,Math.PI),roof);
+  roofM.rotation.z=Math.PI/2;roofM.position.y=12;g.add(roofM);
+  // door opening (dark rect)
+  const door=new THREE.Mesh(new THREE.BoxGeometry(14,10,.2),new THREE.MeshStandardMaterial({color:0x111111}));
+  door.position.set(0,5,-12.6);g.add(door);
+  // beacon
+  const bk=new THREE.Mesh(new THREE.CylinderGeometry(.4,.4,18,6),new THREE.MeshBasicMaterial({color:0xff2200}));
+  bk.position.set(0,9,0);g.add(bk);
+  const bt=new THREE.Mesh(new THREE.SphereGeometry(1.2,8,6),new THREE.MeshBasicMaterial({color:0xff4400}));
+  bt.position.set(0,18,0);g.add(bt);
+  return g;
+}
+
+function makeControlTower(){
+  const g=new THREE.Group();
+  const conc=new THREE.MeshStandardMaterial({color:0xccccbb,roughness:.9});
+  const glass=new THREE.MeshStandardMaterial({color:0x88ccff,roughness:.1,metalness:.5,transparent:true,opacity:.7});
+  // shaft
+  const shaft=new THREE.Mesh(new THREE.BoxGeometry(7,35,7),conc);shaft.position.y=17.5;g.add(shaft);
+  // cab
+  const cab=new THREE.Mesh(new THREE.BoxGeometry(11,5,11),conc);cab.position.y=37;g.add(cab);
+  // glass windows all around
+  [[0,0,5.6],[0,0,-5.6],[5.6,0,0],[-5.6,0,0]].forEach(([x,y,z])=>{
+    const w=new THREE.Mesh(new THREE.BoxGeometry(z===0?2:8,3.5,.15),glass);
+    w.position.set(x+cab.position.x,39.5,z+cab.position.z);w.lookAt(x*10,39.5,z*10);g.add(w);
+  });
+  // radar dish
+  const dish=new THREE.Mesh(new THREE.CylinderGeometry(2.5,.2,1,12),new THREE.MeshStandardMaterial({color:0x999999,metalness:.7}));
+  dish.rotation.x=Math.PI/4;dish.position.set(2,43,0);g.add(dish);
+  // beacon
+  const bk=new THREE.Mesh(new THREE.CylinderGeometry(.3,.3,22,6),new THREE.MeshBasicMaterial({color:0xff2200}));bk.position.set(0,22,0);g.add(bk);
+  const bt=new THREE.Mesh(new THREE.SphereGeometry(1,8,6),new THREE.MeshBasicMaterial({color:0xff4400}));bt.position.set(0,44,0);g.add(bt);
+  return g;
+}
+
+function makeRunway(){
+  const g=new THREE.Group();
+  const tarmac=new THREE.MeshStandardMaterial({color:0x333333,roughness:.95});
+  const stripe=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.8});
+  // runway strip
+  const run=new THREE.Mesh(new THREE.BoxGeometry(20,0.15,200),tarmac);run.position.y=.08;g.add(run);
+  // centre dashes
+  for(let z=-90;z<90;z+=20){
+    const d=new THREE.Mesh(new THREE.BoxGeometry(1.2,.16,8),stripe);d.position.set(0,.09,z);g.add(d);
+  }
+  // threshold markings
+  [-98,98].forEach(z=>{
+    for(let x=-7;x<=7;x+=3.5){
+      const t=new THREE.Mesh(new THREE.BoxGeometry(1.5,.16,5),stripe);t.position.set(x,.09,z);g.add(t);
+    }
+  });
+  // no beacon — runway is a target object with beacon from caller
+  return g;
+}
+
+function makeFuelTank(){
+  const g=new THREE.Group();
+  const mat=new THREE.MeshStandardMaterial({color:0x889966,roughness:.7,metalness:.3});
+  const tank=new THREE.Mesh(new THREE.CylinderGeometry(6,6,10,16),mat);tank.position.y=5;g.add(tank);
+  const cap=new THREE.Mesh(new THREE.CylinderGeometry(6.2,6.2,.8,16),new THREE.MeshStandardMaterial({color:0x556644,metalness:.5}));cap.position.y=10.4;g.add(cap);
+  const bk=new THREE.Mesh(new THREE.CylinderGeometry(.3,.3,14,6),new THREE.MeshBasicMaterial({color:0xff2200}));bk.position.set(0,7,0);g.add(bk);
+  const bt=new THREE.Mesh(new THREE.SphereGeometry(.9,8,6),new THREE.MeshBasicMaterial({color:0xff4400}));bt.position.set(0,14,0);g.add(bt);
+  return g;
+}
+
+// ═══════════════════════════════════════════
+// CONVOY + RIVER
+// ═══════════════════════════════════════════
+function makeTank(){
+  const g=new THREE.Group();
+  const olive=new THREE.MeshStandardMaterial({color:0x3a4a25,roughness:.9});
+  const dark=new THREE.MeshStandardMaterial({color:0x252e14,roughness:.9});
+  // hull
+  const hull=new THREE.Mesh(new THREE.BoxGeometry(5,2,8),olive);hull.position.y=1.5;g.add(hull);
+  // tracks (sides)
+  [-2.8,2.8].forEach(x=>{
+    const tr=new THREE.Mesh(new THREE.BoxGeometry(1.2,1.8,8.4),dark);tr.position.set(x,.9,0);g.add(tr);
+  });
+  // turret
+  const turret=new THREE.Mesh(new THREE.CylinderGeometry(1.6,2,1.5,8),olive);turret.position.set(0,3.3,-.5);g.add(turret);
+  // cannon
+  const cannon=new THREE.Mesh(new THREE.CylinderGeometry(.22,.22,6,6),dark);
+  cannon.rotation.x=Math.PI/2;cannon.position.set(0,3.5,-4.2);g.add(cannon);
+  // beacon
+  const bk=new THREE.Mesh(new THREE.CylinderGeometry(.25,.25,8,6),new THREE.MeshBasicMaterial({color:0xff2200}));bk.position.set(0,4,0);g.add(bk);
+  const bt=new THREE.Mesh(new THREE.SphereGeometry(.7,8,6),new THREE.MeshBasicMaterial({color:0xff4400}));bt.position.set(0,8,0);g.add(bt);
+  return g;
+}
+
+function makeRiver(scene){
+  // Blue river strip across the valley
+  const waterMat=new THREE.MeshStandardMaterial({color:0x2255aa,roughness:.1,metalness:.2,transparent:true,opacity:.85});
+  const river=new THREE.Mesh(new THREE.BoxGeometry(18,0.3,300),waterMat);
+  river.position.set(-80,.15,-50);river.rotation.y=.18;
+  scene.add(river);
+  // riverbanks (sandy edges)
+  const bankMat=new THREE.MeshStandardMaterial({color:0xc8b877,roughness:.95});
+  [-10,10].forEach(offset=>{
+    const bank=new THREE.Mesh(new THREE.BoxGeometry(5,.25,300),bankMat);
+    bank.position.set(-80+Math.cos(.18)*offset,.12,-50);bank.rotation.y=.18;
+    scene.add(bank);
+  });
+}
+
+// ═══════════════════════════════════════════
+// ENEMY AI — jets + helicopters
+// ═══════════════════════════════════════════
+let enemies=[], enemyMissiles=[];
+
+function makeEnemyJet(){
+  const g=new THREE.Group();
+  const mat=new THREE.MeshStandardMaterial({color:0x556633,roughness:.7,metalness:.3});
+  const dark=new THREE.MeshStandardMaterial({color:0x334422,roughness:.8});
+  // fuselage
+  const body=new THREE.Mesh(new THREE.CylinderGeometry(.5,1,10,6),mat);body.rotation.x=Math.PI/2;g.add(body);
+  // wings
+  [-1,1].forEach(s=>{
+    const w=new THREE.Mesh(new THREE.BoxGeometry(8,.3,4),mat);w.position.set(s*5,0,.5);w.rotation.z=s*.12;g.add(w);
+  });
+  // tail fins
+  const vfin=new THREE.Mesh(new THREE.BoxGeometry(.25,2.5,2),dark);vfin.position.set(0,1.2,4.5);g.add(vfin);
+  // engine glow
+  const glow=new THREE.Mesh(new THREE.CircleGeometry(.55,8),new THREE.MeshBasicMaterial({color:0xff6600}));
+  glow.rotation.y=Math.PI;glow.position.set(0,0,5.2);g.add(glow);
+  return g;
+}
+
+function makeEnemyHeli(){
+  const g=new THREE.Group();
+  const mat=new THREE.MeshStandardMaterial({color:0x4a4a3a,roughness:.8});
+  const dark=new THREE.MeshStandardMaterial({color:0x2a2a1e,roughness:.9});
+  // fuselage
+  const body=new THREE.Mesh(new THREE.BoxGeometry(3,2.5,8),mat);body.position.y=0;g.add(body);
+  // nose bubble
+  const nose=new THREE.Mesh(new THREE.SphereGeometry(1.5,8,6),new THREE.MeshStandardMaterial({color:0x88aacc,roughness:.1,transparent:true,opacity:.7}));
+  nose.scale.set(1,.9,1.2);nose.position.set(0,.1,-4.5);g.add(nose);
+  // tail boom
+  const tail=new THREE.Mesh(new THREE.CylinderGeometry(.4,.6,7,6),dark);tail.rotation.x=Math.PI/2;tail.position.set(0,.2,5.5);g.add(tail);
+  // tail rotor
+  const tr=new THREE.Mesh(new THREE.BoxGeometry(.2,4,.15),dark);tr.position.set(.8,.2,9);g.add(tr);
+  // main rotor (2 blades)
+  const rotor=new THREE.Group();
+  [0,Math.PI/2].forEach(a=>{
+    const blade=new THREE.Mesh(new THREE.BoxGeometry(12,.15,.6),new THREE.MeshStandardMaterial({color:0x222222,transparent:true,opacity:.7}));
+    blade.rotation.y=a;rotor.add(blade);
+  });
+  rotor.position.y=1.8;g.add(rotor);
+  g.userData.rotor=rotor;
+  // stub wings with missile pylons
+  [-1.8,1.8].forEach(x=>{
+    const stub=new THREE.Mesh(new THREE.BoxGeometry(3,.4,1),mat);stub.position.set(x,-.2,0);g.add(stub);
+    const pylon=new THREE.Mesh(new THREE.CylinderGeometry(.22,.22,1.8,6),dark);pylon.rotation.x=Math.PI/2;pylon.position.set(x,-.55,-.3);g.add(pylon);
+  });
+  return g;
+}
+
+function spawnEnemies(types){
+  // clean up old
+  enemies.forEach(e=>{scene.remove(e.mesh);});enemies=[];
+  enemyMissiles.forEach(m=>{scene.remove(m.mesh);});enemyMissiles=[];
+
+  types.forEach(t=>{
+    const mesh=t==='jet'?makeEnemyJet():makeEnemyHeli();
+    // Spawn circling at altitude, random side
+    const isNaval=MISSIONS[curMi]?.naval||false;
+    const ang=Math.random()*Math.PI*2;
+    const r=(isNaval?200:120)+Math.random()*(isNaval?120:80);
+    const alt=t==='jet'?(isNaval?180:150)+Math.random()*80:(isNaval?90:60)+Math.random()*40;
+    mesh.position.set(Math.sin(ang)*r, alt, Math.cos(ang)*r);
+    scene.add(mesh);
+    enemies.push({
+      mesh, type:t,
+      hp: t==='jet'?2:3,
+      alive:true,
+      // orbit params
+      orbitAngle:ang,
+      orbitRadius:r,
+      orbitAlt:alt,
+      orbitSpeed:(t==='jet'?0.6:0.35)+(Math.random()*.2),
+      shootTimer:3+Math.random()*5, // first shot delay
+      shootInterval:t==='jet'?4+Math.random()*4:5+Math.random()*5,
+    });
+  });
+}
+
+function spawnEnemyMissile(enemy){
+  const toPlayer=new THREE.Vector3().subVectors(ac.pos,enemy.mesh.position).normalize();
+  const spd=enemy.type==='jet'?130:85;
+  // big spread = bad aim
+  const vel=new THREE.Vector3(
+    toPlayer.x*spd+(Math.random()-.5)*65,
+    toPlayer.y*spd+(Math.random()-.5)*40,
+    toPlayer.z*spd+(Math.random()-.5)*65
+  );
+
+  // VISIBLE MISSILE: body + nose + fins + exhaust glow
+  const grp=new THREE.Group();
+  const bodyMat=new THREE.MeshStandardMaterial({color:enemy.type==='jet'?0x888888:0x556600,metalness:.7,roughness:.3});
+  const body=new THREE.Mesh(new THREE.CylinderGeometry(.2,.2,2.4,6),bodyMat);
+  body.rotation.x=Math.PI/2; grp.add(body);
+  const nose=new THREE.Mesh(new THREE.ConeGeometry(.2,.9,6),new THREE.MeshStandardMaterial({color:0x333333}));
+  nose.rotation.x=-Math.PI/2; nose.position.z=-1.65; grp.add(nose);
+  // fins
+  for(let i=0;i<4;i++){
+    const fin=new THREE.Mesh(new THREE.BoxGeometry(.06,.5,.7),bodyMat);
+    fin.rotation.z=i*Math.PI/2; fin.position.z=1.0;
+    fin.position.x=Math.sin(i*Math.PI/2)*.28; fin.position.y=Math.cos(i*Math.PI/2)*.28;
+    grp.add(fin);
+  }
+  // exhaust flame (bright, always visible)
+  const flameMat=new THREE.MeshBasicMaterial({color:enemy.type==='jet'?0xff4400:0xff8800});
+  const flame=new THREE.Mesh(new THREE.ConeGeometry(.22,1.4,6),flameMat);
+  flame.rotation.x=Math.PI/2; flame.position.z=1.8; grp.add(flame);
+  // point light for exhaust glow
+  const fl=new THREE.PointLight(enemy.type==='jet'?0xff4400:0xff8800,8,35);
+  fl.position.z=1.8; grp.add(fl);
+
+  grp.position.copy(enemy.mesh.position);
+  scene.add(grp);
+
+  enemyMissiles.push({
+    mesh:grp, flame, fl,
+    pos:enemy.mesh.position.clone(), vel,
+    age:0, active:true,
+    decoyed:false  // set true when flare lures it away
+  });
+  notify(enemy.type==='jet'?'⚠ ENEMY JET FIRED!':'⚠ ENEMY HELICOPTER LAUNCHED MISSILE!');
+}
+
+// ═══════════════════════════════════════════
+// FLARES — infinite, lure enemy missiles
+// ═══════════════════════════════════════════
+let flares=[], flareCooldown=0;
+// Shared geometries/materials for flares (no per-frame allocation)
+const FLARE_GEO=new THREE.SphereGeometry(.5,6,4);
+const FLARE_MAT=new THREE.MeshBasicMaterial({color:0xffee00});
+
+function deployFlare(){
+  for(let i=0;i<4;i++){
+    const mesh=new THREE.Mesh(FLARE_GEO,FLARE_MAT.clone());
+    mesh.position.copy(ac.pos);
+    scene.add(mesh);
+    const vel=new THREE.Vector3(
+      ac.vel.x*0.2+(Math.random()-.5)*14,
+      ac.vel.y*0.1-4-Math.random()*4,
+      ac.vel.z*0.2+(Math.random()-.5)*14
+    );
+    const fl=new THREE.PointLight(0xffee00,5,28);
+    mesh.add(fl);
+    flares.push({mesh,fl,pos:ac.pos.clone(),vel,age:0,active:true});
+  }
+  // decoy nearby missiles
+  enemyMissiles.forEach(m=>{
+    if(!m.active||m.decoyed)return;
+    if(m.pos.distanceTo(ac.pos)<200) m.decoyed=true;
+  });
+  notify('🔥 FLARE DEPLOYED!');
+}
+
+function updateFlares(dt){
+  flares.forEach(f=>{
+    if(!f.active)return;
+    f.age+=dt;
+    if(f.age>3.5){scene.remove(f.mesh);f.active=false;return;}
+    f.vel.y-=4*dt;
+    f.pos.addScaledVector(f.vel,dt);
+    f.mesh.position.copy(f.pos);
+    // flicker intensity
+    f.fl.intensity=6*(1-f.age/3.5)*(0.7+Math.random()*.6);
+  });
+  flares=flares.filter(f=>f.active);
+}
+
+
+
+function updateEnemies(dt){
+  enemies.forEach(e=>{
+    if(!e.alive)return;
+    // rotate rotor for helis
+    if(e.type==='heli'&&e.mesh.userData.rotor){
+      e.mesh.userData.rotor.rotation.y+=dt*8;
+    }
+    // orbit around valley center
+    e.orbitAngle+=e.orbitSpeed*dt*(e.type==='jet'?1:.5);
+    const nx=Math.sin(e.orbitAngle)*e.orbitRadius;
+    const nz=Math.cos(e.orbitAngle)*e.orbitRadius;
+    e.mesh.position.set(nx,e.orbitAlt,nz);
+    // face direction of travel
+    e.mesh.rotation.y=e.orbitAngle+Math.PI/2;
+
+    // shoot timer
+    if(mActive&&ac.alive){
+      e.shootTimer-=dt;
+      if(e.shootTimer<=0){
+        spawnEnemyMissile(e);
+        e.shootTimer=e.shootInterval;
+      }
+    }
+
+    // check if hit by player bullets
+    for(const b of bullets){
+      if(!b.active)continue;
+      if(b.pos.distanceTo(e.mesh.position)<8){
+        e.hp--;
+        b.active=false;scene.remove(b.mesh);
+        b.trail&&b.trail.forEach(t=>scene.remove(t.mesh));
+        if(e.hp<=0){
+          e.alive=false;
+          spawnExplosion(e.mesh.position.clone());
+          scene.remove(e.mesh);
+          notify('💥 ENEMY DOWN!');
+        }
+        break;
+      }
+    }
+  });
+
+  // update missiles
+  enemyMissiles.forEach(m=>{
+    if(!m.active)return;
+    m.age+=dt;
+    if(m.age>9){scene.remove(m.mesh);m.active=false;return;}
+
+    // if decoyed, steer toward nearest flare instead
+    if(m.decoyed&&flares.length>0){
+      let nearest=null,nd=1e9;
+      flares.forEach(f=>{if(!f.active)return;const d=m.pos.distanceTo(f.pos);if(d<nd){nd=d;nearest=f;}});
+      if(nearest){
+        const toFlare=new THREE.Vector3().subVectors(nearest.pos,m.pos).normalize();
+        m.vel.lerp(toFlare.multiplyScalar(m.vel.length()),dt*2);
+        // if missile reaches flare, destroy itself
+        if(nd<8){scene.remove(m.mesh);m.active=false;return;}
+      }
+    }
+
+    m.vel.y-=G*dt*1.2;
+    m.pos.addScaledVector(m.vel,dt);
+    m.mesh.position.copy(m.pos);
+
+    // orient missile along velocity
+    const spd=m.vel.length();
+    if(spd>1){
+      m.mesh.rotation.y=Math.atan2(-m.vel.x,-m.vel.z);
+      m.mesh.rotation.x=Math.asin(Math.max(-1,Math.min(1,m.vel.y/spd)));
+    }
+    // flicker exhaust
+    if(m.fl) m.fl.intensity=8*(0.8+Math.random()*.4);
+
+    // hit ground / sea
+    const groundH=MISSIONS[curMi]?.naval ? seaY() : terrY(m.pos.x,m.pos.z);
+    if(m.pos.y<groundH+1){scene.remove(m.mesh);m.active=false;return;}
+    // hit player
+    if(ac.alive&&m.pos.distanceTo(ac.pos)<14){
+      spawnExplosion(ac.pos.clone());
+      if(acMesh){scene.remove(acMesh);acMesh=null;}
+      ac.alive=false;
+      scene.remove(m.mesh);m.active=false;
+      notify('💥 HIT BY ENEMY MISSILE!');
+      setTimeout(()=>endMission(false),2200);
+    }
+  });
+  enemyMissiles=enemyMissiles.filter(m=>m.active);
+}
+
+
+// ═══════════════════════════════════════════
+// NAVAL — destroyer + ocean terrain
+// ═══════════════════════════════════════════
+function makeDestroyer(){
+  const g=new THREE.Group();
+  const hullMat=new THREE.MeshStandardMaterial({color:0x445566,roughness:.8,metalness:.4});
+  const darkMat=new THREE.MeshStandardMaterial({color:0x2a3340,roughness:.9,metalness:.3});
+  const lightMat=new THREE.MeshStandardMaterial({color:0x99aaaa,roughness:.6,metalness:.5});
+
+  // main hull — long low shape
+  const hull=new THREE.Mesh(new THREE.BoxGeometry(12,4,55),hullMat);hull.position.y=2;g.add(hull);
+  // bow wedge
+  const bow=new THREE.Mesh(new THREE.CylinderGeometry(0,6,8,4,1),hullMat);
+  bow.rotation.y=Math.PI/4;bow.rotation.x=Math.PI/2;bow.position.set(0,2,-31);g.add(bow);
+  // stern
+  const stern=new THREE.Mesh(new THREE.BoxGeometry(10,3,5),hullMat);stern.position.set(0,2.5,27);g.add(stern);
+
+  // superstructure
+  const sup1=new THREE.Mesh(new THREE.BoxGeometry(8,5,18),darkMat);sup1.position.set(0,6.5,-2);g.add(sup1);
+  const sup2=new THREE.Mesh(new THREE.BoxGeometry(6,4,10),darkMat);sup2.position.set(0,11,-4);g.add(sup2);
+  // bridge
+  const bridge=new THREE.Mesh(new THREE.BoxGeometry(6,3,5),lightMat);bridge.position.set(0,15,-4);g.add(bridge);
+  // windows strip
+  const winMat=new THREE.MeshBasicMaterial({color:0x88ddff});
+  const wins=new THREE.Mesh(new THREE.BoxGeometry(5.8,.8,4.8),winMat);wins.position.set(0,16,-4);g.add(wins);
+
+  // mast
+  const mast=new THREE.Mesh(new THREE.CylinderGeometry(.25,.25,18,6),darkMat);mast.position.set(0,18,-5);g.add(mast);
+  // radar
+  const radar=new THREE.Mesh(new THREE.BoxGeometry(4,.3,2.5),lightMat);radar.position.set(0,28,-5);g.add(radar);
+  const radarPost=new THREE.Mesh(new THREE.CylinderGeometry(.1,.1,4,4),darkMat);radarPost.position.set(0,25,-5);g.add(radarPost);
+
+  // main gun turret (front)
+  const turretBase=new THREE.Mesh(new THREE.CylinderGeometry(2.2,2.5,2,8),darkMat);turretBase.position.set(0,5.5,-22);g.add(turretBase);
+  const turretTop=new THREE.Mesh(new THREE.BoxGeometry(4,1.8,5),darkMat);turretTop.position.set(0,7,-22);g.add(turretTop);
+  const mainGun=new THREE.Mesh(new THREE.CylinderGeometry(.25,.25,10,6),lightMat);mainGun.rotation.x=Math.PI/2;mainGun.position.set(0,7.5,-27);g.add(mainGun);
+
+  // secondary gun (rear)
+  const t2=new THREE.Mesh(new THREE.CylinderGeometry(1.5,1.8,1.5,8),darkMat);t2.position.set(0,5.5,18);g.add(t2);
+  const g2=new THREE.Mesh(new THREE.CylinderGeometry(.2,.2,7,6),lightMat);g2.rotation.x=Math.PI/2;g2.position.set(0,6.5,15);g.add(g2);
+
+  // missile launcher boxes (SAM)
+  [-2.5,2.5].forEach(x=>{
+    const box=new THREE.Mesh(new THREE.BoxGeometry(2,1.5,3.5),darkMat);box.position.set(x,6,-8);g.add(box);
+  });
+
+  // funnel / smokestack
+  const funnel=new THREE.Mesh(new THREE.CylinderGeometry(1.2,1.6,5,8),darkMat);funnel.position.set(2,13,5);g.add(funnel);
+
+  // beacon
+  const bk=new THREE.Mesh(new THREE.CylinderGeometry(.3,.3,35,6),new THREE.MeshBasicMaterial({color:0xff2200}));bk.position.set(0,18,0);g.add(bk);
+  const bt=new THREE.Mesh(new THREE.SphereGeometry(.9,8,6),new THREE.MeshBasicMaterial({color:0xff4400}));bt.position.set(0,36,0);g.add(bt);
+  // US flag on mast
+  addUSFlag(g, 0, 28, -5, 0.8);
+  return g;
+}
+
+function buildOcean(){
+  // flat ocean — no mountains, just water
+  if(terrMesh)scene.remove(terrMesh);
+  terrObjs.forEach(o=>scene.remove(o));terrObjs.length=0;
+  terrGeo=null; // makes terrY() return 0 (sea level)
+  const geo=new THREE.PlaneGeometry(2400,2400,2,2);
+  geo.rotateX(-Math.PI/2);
+  terrMesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({
+    color:0x1a4a7a,roughness:.05,metalness:.4,transparent:true,opacity:.92
+  }));
+  terrMesh.position.y=-2;
+  scene.add(terrMesh);
+
+  // distant horizon islands (just rocky shapes, not targets)
+  const rockMat=new THREE.MeshStandardMaterial({color:0x556644,roughness:.9});
+  [[-600,0,-800],[700,0,-900],[-800,0,200],[900,0,100]].forEach(([x,y,z])=>{
+    const island=new THREE.Mesh(new THREE.CylinderGeometry(0,30+Math.random()*20,15+Math.random()*10,7),rockMat);
+    island.position.set(x,0,z);
+    scene.add(island);terrObjs.push(island);
+  });
+}
+
+// Ocean terrY — always near 0 (sea level)
+function seaY(){ return -1.5; }
+
+// ═══════════════════════════════════════════
+// US FLAG helper (reusable on ships)
+// ═══════════════════════════════════════════
+function addUSFlag(parent, x, y, z, scale=1){
+  const s=scale;
+  const pole=new THREE.Mesh(new THREE.CylinderGeometry(.18*s,.18*s,16*s,6),
+    new THREE.MeshStandardMaterial({color:0xdddddd,metalness:.8}));
+  pole.position.set(x,y,z); parent.add(pole);
+  const bg=new THREE.Mesh(new THREE.BoxGeometry(10*s,5.5*s,.1),
+    new THREE.MeshBasicMaterial({color:0xffffff,side:THREE.DoubleSide}));
+  bg.position.set(x+5*s, y+8*s+4*s, z); parent.add(bg);
+  for(let i=0;i<7;i++){
+    const r=new THREE.Mesh(new THREE.BoxGeometry(10*s,.38*s,.12),
+      new THREE.MeshBasicMaterial({color:0xcc1111,side:THREE.DoubleSide}));
+    r.position.set(x+5*s, y+8*s+4*s+2.4*s-i*.75*s, z); parent.add(r);
+  }
+  const ct=new THREE.Mesh(new THREE.BoxGeometry(4*s,2.6*s,.13),
+    new THREE.MeshBasicMaterial({color:0x002868,side:THREE.DoubleSide}));
+  ct.position.set(x+2*s, y+8*s+4*s+1.4*s, z); parent.add(ct);
+  // gold ball on top
+  const ball=new THREE.Mesh(new THREE.SphereGeometry(.35*s,6,5),
+    new THREE.MeshStandardMaterial({color:0xffcc00,metalness:1}));
+  ball.position.set(x,y+8*s,z); parent.add(ball);
+}
+
+// ═══════════════════════════════════════════
+// AIRCRAFT CARRIER
+// ═══════════════════════════════════════════
+function makeCarrier(){
+  const g=new THREE.Group();
+  const hullMat=new THREE.MeshStandardMaterial({color:0x3a4a55,roughness:.8,metalness:.4});
+  const deckMat=new THREE.MeshStandardMaterial({color:0x4a4a42,roughness:.9});
+  const darkMat=new THREE.MeshStandardMaterial({color:0x252e35,roughness:.9});
+  const lightMat=new THREE.MeshStandardMaterial({color:0x88999a,roughness:.5,metalness:.4});
+
+  // hull — very long
+  const hull=new THREE.Mesh(new THREE.BoxGeometry(32,6,160),hullMat);hull.position.y=3; g.add(hull);
+  // bow
+  const bow=new THREE.Mesh(new THREE.CylinderGeometry(0,16,10,4),hullMat);
+  bow.rotation.y=Math.PI/4;bow.rotation.x=Math.PI/2;bow.position.set(0,3,-88); g.add(bow);
+  // flight deck (wider overhang)
+  const deck=new THREE.Mesh(new THREE.BoxGeometry(40,1,175),deckMat);deck.position.y=7; g.add(deck);
+  // deck edge lines (white)
+  const edgeMat=new THREE.MeshBasicMaterial({color:0xffffff});
+  const edge1=new THREE.Mesh(new THREE.BoxGeometry(40,.1,175),edgeMat);edge1.position.set(0,7.6,0); g.add(edge1);
+  // runway stripe (angled, yellow)
+  const runway=new THREE.Mesh(new THREE.BoxGeometry(8,.15,120),
+    new THREE.MeshBasicMaterial({color:0xffee00}));
+  runway.rotation.y=.22;runway.position.set(-6,7.6,-10); g.add(runway);
+  // island superstructure (right side)
+  const island=new THREE.Mesh(new THREE.BoxGeometry(9,18,28),darkMat);island.position.set(15,16,10); g.add(island);
+  const bridge=new THREE.Mesh(new THREE.BoxGeometry(9,4,28),lightMat);bridge.position.set(15,25.5,10); g.add(bridge);
+  const wins=new THREE.Mesh(new THREE.BoxGeometry(8.5,.8,27),
+    new THREE.MeshBasicMaterial({color:0x88ddff}));wins.position.set(15,27,10); g.add(wins);
+  // mast on island
+  const mast=new THREE.Mesh(new THREE.CylinderGeometry(.3,.3,20,6),darkMat);mast.position.set(15,36,8); g.add(mast);
+  const radar=new THREE.Mesh(new THREE.BoxGeometry(5,.3,3),lightMat);radar.position.set(15,47,8); g.add(radar);
+  // parked jet silhouettes on deck (3 simplified)
+  [[-10,8,-50],[-10,8,-20],[8,8,40]].forEach(([x,y,z])=>{
+    const jbody=new THREE.Mesh(new THREE.CylinderGeometry(.6,1,9,5),darkMat);
+    jbody.rotation.x=Math.PI/2;jbody.position.set(x,y,z); g.add(jbody);
+    const jwing=new THREE.Mesh(new THREE.BoxGeometry(12,.3,3.5),darkMat);
+    jwing.position.set(x,y+.5,z); g.add(jwing);
+  });
+  // catapult lines
+  for(let i=0;i<2;i++){
+    const cat=new THREE.Mesh(new THREE.BoxGeometry(1.5,.12,80),
+      new THREE.MeshBasicMaterial({color:0xccaa00}));
+    cat.position.set(-8+i*6,7.7,-45); g.add(cat);
+  }
+  // beacon
+  const bk=new THREE.Mesh(new THREE.CylinderGeometry(.3,.3,50,6),new THREE.MeshBasicMaterial({color:0xff2200}));bk.position.set(0,8,0);g.add(bk);
+  const bt=new THREE.Mesh(new THREE.SphereGeometry(1,8,6),new THREE.MeshBasicMaterial({color:0xff4400}));bt.position.set(0,33,0);g.add(bt);
+  // US flag on island mast
+  addUSFlag(g, 15, 28, 8, 1.2);
+  return g;
+}
+
+// ═══════════════════════════════════════════
+// SUBMARINE (only conning tower visible)
+// ═══════════════════════════════════════════
+function makeSubmarine(){
+  const g=new THREE.Group();
+  const subMat=new THREE.MeshStandardMaterial({color:0x2a3a2a,roughness:.9,metalness:.3});
+  const darkMat=new THREE.MeshStandardMaterial({color:0x1a2a1a,roughness:.95});
+  // hull barely above water (flat, mostly submerged look)
+  const hull=new THREE.Mesh(new THREE.CylinderGeometry(3.5,3.5,55,10),subMat);
+  hull.rotation.x=Math.PI/2;hull.position.y=0.5; g.add(hull);
+  // conning tower (sail)
+  const sail=new THREE.Mesh(new THREE.BoxGeometry(4,7,8),darkMat);sail.position.y=5.5; g.add(sail);
+  const sailTop=new THREE.Mesh(new THREE.BoxGeometry(3,1.5,7),darkMat);sailTop.position.y=9.5; g.add(sailTop);
+  // periscopes
+  [-1,1].forEach(x=>{
+    const p=new THREE.Mesh(new THREE.CylinderGeometry(.18,.18,5,5),darkMat);p.position.set(x,12,0); g.add(p);
+  });
+  // wake/foam (white flat disc around hull)
+  const wake=new THREE.Mesh(new THREE.CylinderGeometry(5,5,.2,16),
+    new THREE.MeshBasicMaterial({color:0xaaccee,transparent:true,opacity:.6}));
+  wake.position.y=.3; g.add(wake);
+  // beacon
+  const bk=new THREE.Mesh(new THREE.CylinderGeometry(.2,.2,15,6),new THREE.MeshBasicMaterial({color:0xff2200}));bk.position.set(0,5,0);g.add(bk);
+  const bt=new THREE.Mesh(new THREE.SphereGeometry(.7,8,6),new THREE.MeshBasicMaterial({color:0xff4400}));bt.position.set(0,13,0);g.add(bt);
+  return g;
+}
+
+// ═══════════════════════════════════════════
+// WHITE HOUSE
+// ═══════════════════════════════════════════
+function makeWhiteHouse(){
+  const g=new THREE.Group();
+  const white=new THREE.MeshStandardMaterial({color:0xf5f0e8,roughness:.5,metalness:.05});
+  const darkGrey=new THREE.MeshStandardMaterial({color:0x666655,roughness:.7});
+  const roofMat=new THREE.MeshStandardMaterial({color:0xddddcc,roughness:.4});
+  const winMat=new THREE.MeshBasicMaterial({color:0x88ccff});
+  const colMat=new THREE.MeshStandardMaterial({color:0xeeece4,roughness:.4,metalness:.05});
+
+  // main central block
+  const main=new THREE.Mesh(new THREE.BoxGeometry(38,14,22),white);
+  main.position.y=7; g.add(main);
+
+  // main roof (flat with parapet)
+  const roof=new THREE.Mesh(new THREE.BoxGeometry(39,1.2,23),roofMat);
+  roof.position.y=14.6; g.add(roof);
+
+  // iconic south portico — 6 columns
+  for(let i=0;i<6;i++){
+    const col=new THREE.Mesh(new THREE.CylinderGeometry(.7,.7,13,10),colMat);
+    col.position.set(-12.5+i*5,6.5,-12); g.add(col);
+  }
+  // portico entablature
+  const ent=new THREE.Mesh(new THREE.BoxGeometry(28,2,2.5),white);
+  ent.position.set(0,13.5,-12); g.add(ent);
+  // portico pediment (triangular top)
+  const ped=new THREE.Mesh(new THREE.BoxGeometry(28,3,1.5),white);
+  ped.position.set(0,15.5,-12.2); g.add(ped);
+
+  // north portico (back) — 4 columns
+  for(let i=0;i<4;i++){
+    const col=new THREE.Mesh(new THREE.CylinderGeometry(.7,.7,13,10),colMat);
+    col.position.set(-7.5+i*5,6.5,12); g.add(col);
+  }
+  const entN=new THREE.Mesh(new THREE.BoxGeometry(18,2,2.5),white);
+  entN.position.set(0,13.5,12); g.add(entN);
+
+  // east wing
+  const ewingL=new THREE.Mesh(new THREE.BoxGeometry(16,8,14),white);
+  ewingL.position.set(-27,4,0); g.add(ewingL);
+  const ewingLR=new THREE.Mesh(new THREE.BoxGeometry(16.5,.9,14.5),roofMat);
+  ewingLR.position.set(-27,8.4,0); g.add(ewingLR);
+
+  // west wing
+  const ewingR=new THREE.Mesh(new THREE.BoxGeometry(16,8,14),white);
+  ewingR.position.set(27,4,0); g.add(ewingR);
+  const ewingRR=new THREE.Mesh(new THREE.BoxGeometry(16.5,.9,14.5),roofMat);
+  ewingRR.position.set(27,8.4,0); g.add(ewingRR);
+
+  // windows — main facade (south)
+  for(let floor=0;floor<2;floor++){
+    for(let w=0;w<7;w++){
+      const win=new THREE.Mesh(new THREE.BoxGeometry(2.2,2.8,.15),winMat);
+      win.position.set(-13+w*4.3, 3.5+floor*5, -11.1); g.add(win);
+    }
+  }
+
+  // American flag — tall pole + big flag visible from far
+  const pole=new THREE.Mesh(new THREE.CylinderGeometry(.3,.3,28,8),
+    new THREE.MeshStandardMaterial({color:0xdddddd,metalness:.9,roughness:.1}));
+  pole.position.set(0,21,0); g.add(pole);
+  // flag base (white background, large)
+  const flagBg=new THREE.Mesh(new THREE.BoxGeometry(18,10,.12),
+    new THREE.MeshBasicMaterial({color:0xffffff,side:THREE.DoubleSide}));
+  flagBg.position.set(9,39,0); g.add(flagBg);
+  // 7 red stripes (on top of white background)
+  for(let s=0;s<7;s++){
+    const stripe=new THREE.Mesh(new THREE.BoxGeometry(18,.65,.14),
+      new THREE.MeshBasicMaterial({color:0xcc1111,side:THREE.DoubleSide}));
+    stripe.position.set(9, 43.5-s*1.28, 0); g.add(stripe);
+  }
+  // blue canton top-left
+  const canton=new THREE.Mesh(new THREE.BoxGeometry(7,4.5,.15),
+    new THREE.MeshBasicMaterial({color:0x002868,side:THREE.DoubleSide}));
+  canton.position.set(3.5,41.8,0); g.add(canton);
+  // white star dots on canton (3x2 simplified)
+  for(let sx=0;sx<3;sx++) for(let sy=0;sy<2;sy++){
+    const star=new THREE.Mesh(new THREE.SphereGeometry(.3,4,4),
+      new THREE.MeshBasicMaterial({color:0xffffff}));
+    star.position.set(1.2+sx*2.2, 40.8+sy*1.6, .2); g.add(star);
+  }
+  // pole top ball
+  const topBall=new THREE.Mesh(new THREE.SphereGeometry(.6,8,6),
+    new THREE.MeshStandardMaterial({color:0xffdd00,metalness:1,roughness:.1}));
+  topBall.position.set(0,35.5,0); g.add(topBall);
+
+  // lawn (decorative flat green pad)
+  const lawn=new THREE.Mesh(new THREE.BoxGeometry(90,0.2,70),
+    new THREE.MeshStandardMaterial({color:0x2a6620,roughness:.95}));
+  lawn.position.y=-0.1; g.add(lawn);
+
+  // driveway ellipse (approximated with flat torus-like ring)
+  const drive=new THREE.Mesh(new THREE.RingGeometry(12,16,32),
+    new THREE.MeshStandardMaterial({color:0x555544,roughness:.9,side:THREE.DoubleSide}));
+  drive.rotation.x=-Math.PI/2; drive.position.set(0,0.1,-25); g.add(drive);
+
+  // beacon
+  const bk=new THREE.Mesh(new THREE.CylinderGeometry(.3,.3,32,6),
+    new THREE.MeshBasicMaterial({color:0xff2200}));
+  bk.position.set(0,16,0); g.add(bk);
+  const bt=new THREE.Mesh(new THREE.SphereGeometry(.9,8,6),
+    new THREE.MeshBasicMaterial({color:0xff4400}));
+  bt.position.set(0,32,0); g.add(bt);
+
+  return g;
+}
+
+// ═══════════════════════════════════════════
+const MISSIONS=[
+  {
+    name:'CITY STRIKE',num:'01',
+    startPos:new THREE.Vector3(0,55,180),startYaw:0,
+    text:'Easy mission. 2 skyscrapers straight ahead. No wind, no enemies.',
+    obj:'OBJECTIVE: Destroy both skyscrapers (2 targets).',
+    targets:[
+      {pos:new THREE.Vector3(-30,0,20),type:'skyscraper',destroyed:false},
+      {pos:new THREE.Vector3(30,0,10), type:'skyscraper',destroyed:false},
+    ],
+    wind:new THREE.Vector3(0,0,0),turb:.002,bombs:16,
+    enemies:[],river:false
+  },
+  {
+    name:'DOWNTOWN RAID',num:'02',
+    startPos:new THREE.Vector3(0,55,190),startYaw:0,
+    text:'4 scattered targets. Light wind. 2 enemy helicopters patrolling — poor aim!',
+    obj:'OBJECTIVE: Eliminate all 4 targets.',
+    targets:[
+      {pos:new THREE.Vector3(-70,0,10),  type:'skyscraper',destroyed:false},
+      {pos:new THREE.Vector3(70,0,10),   type:'skyscraper',destroyed:false},
+      {pos:new THREE.Vector3(0,0,-100),  type:'stadium',   destroyed:false},
+      {pos:new THREE.Vector3(110,0,-80), type:'factory',   destroyed:false},
+    ],
+    wind:new THREE.Vector3(1.5,0,0),turb:.01,bombs:16,
+    enemies:['heli','heli'],river:false
+  },
+  {
+    name:'AIRBASE ASSAULT',num:'03',
+    startPos:new THREE.Vector3(0,55,190),startYaw:0,
+    text:'Enemy airbase. Hangar, control tower, fuel tanks and runway. 2 enemy jets on patrol!',
+    obj:'OBJECTIVE: Destroy all 5 base targets.',
+    targets:[
+      {pos:new THREE.Vector3(-50,0,-40),type:'hangar',destroyed:false},
+      {pos:new THREE.Vector3(30,0,-30), type:'hangar',destroyed:false},
+      {pos:new THREE.Vector3(0,0,30),   type:'tower', destroyed:false},
+      {pos:new THREE.Vector3(-80,0,-10),type:'fuel',  destroyed:false},
+      {pos:new THREE.Vector3(60,0,-80), type:'runway',destroyed:false},
+    ],
+    wind:new THREE.Vector3(.5,0,0),turb:.005,bombs:16,
+    enemies:['jet','jet'],river:false
+  },
+  {
+    name:'CONVOY INTERCEPT',num:'04',
+    startPos:new THREE.Vector3(0,55,180),startYaw:0,
+    text:'Tank convoy near the river. 1 escort jet and 2 helicopters!',
+    obj:'OBJECTIVE: Destroy all 6 tanks.',
+    targets:[
+      {pos:new THREE.Vector3(-110,0,-55),type:'tank',destroyed:false},
+      {pos:new THREE.Vector3( -80,0,-35),type:'tank',destroyed:false},
+      {pos:new THREE.Vector3( -50,0,-15),type:'tank',destroyed:false},
+      {pos:new THREE.Vector3( -20,0,  5),type:'tank',destroyed:false},
+      {pos:new THREE.Vector3(  10,0, 25),type:'tank',destroyed:false},
+      {pos:new THREE.Vector3(  40,0, 45),type:'tank',destroyed:false},
+    ],
+    wind:new THREE.Vector3(1,0,.5),turb:.008,bombs:16,
+    enemies:['jet','heli','heli'],river:true
+  },
+  {
+    name:'MEGACITY',num:'05',
+    startPos:new THREE.Vector3(0,55,200),startYaw:0,
+    text:'8 targets. 2 enemy jets + 2 helicopters. Strong wind. Only the best survive.',
+    obj:'OBJECTIVE: Neutralize ALL 8 targets.',
+    targets:[
+      {pos:new THREE.Vector3(-90,0,30),  type:'skyscraper',destroyed:false},
+      {pos:new THREE.Vector3(-28,0,20),   type:'skyscraper',destroyed:false},
+      {pos:new THREE.Vector3(90,0,30),   type:'skyscraper',destroyed:false},
+      {pos:new THREE.Vector3(-110,0,-80),type:'factory',   destroyed:false},
+      {pos:new THREE.Vector3(0,0,-100),  type:'stadium',   destroyed:false},
+      {pos:new THREE.Vector3(110,0,-80), type:'factory',   destroyed:false},
+      {pos:new THREE.Vector3(-60,0,-170),type:'skyscraper',destroyed:false},
+      {pos:new THREE.Vector3(60,0,-170), type:'skyscraper',destroyed:false},
+    ],
+    wind:new THREE.Vector3(3,0,1.5),turb:.04,bombs:16,
+    enemies:['jet','jet','heli','heli'],river:false
+  },
+  {
+    name:'FLEET STRIKE',num:'06',
+    startPos:new THREE.Vector3(0,80,350),startYaw:0,
+    text:'Enemy fleet in open sea. 5 destroyers. 3 jets and 3 escort helicopters. Use flares!',
+    obj:'OBJECTIVE: Sink all 5 destroyers.',
+    targets:[
+      {pos:new THREE.Vector3(0,0,-80),   type:'destroyer',destroyed:false},
+      {pos:new THREE.Vector3(-130,0,-60),type:'destroyer',destroyed:false},
+      {pos:new THREE.Vector3(130,0,-60), type:'destroyer',destroyed:false},
+      {pos:new THREE.Vector3(-80,0,-200),type:'destroyer',destroyed:false},
+      {pos:new THREE.Vector3(80,0,-200), type:'destroyer',destroyed:false},
+    ],
+    wind:new THREE.Vector3(2,0,1),turb:.02,bombs:16,
+    enemies:['jet','jet','jet','heli','heli','heli'],river:false,naval:true
+  },
+  {
+    name:'WHITE HOUSE',num:'07',
+    startPos:new THREE.Vector3(0,80,280),startYaw:0,
+    text:'The White House is protected by 8 helicopters and 4 tanks. Total defense. Only the best pilots in the world can do it.',
+    obj:'OBJECTIVE: Destroy the White House.',
+    targets:[
+      {pos:new THREE.Vector3(0,0,-30), type:'whitehouse', destroyed:false},
+      {pos:new THREE.Vector3(-70,0,-30), type:'tank', destroyed:false},
+      {pos:new THREE.Vector3(70,0,-30),  type:'tank', destroyed:false},
+      {pos:new THREE.Vector3(-70,0,30),  type:'tank', destroyed:false},
+      {pos:new THREE.Vector3(70,0,30),   type:'tank', destroyed:false},
+    ],
+    wind:new THREE.Vector3(1,0,.5),turb:.015,bombs:16,
+    enemies:['heli','heli','heli','heli','heli','heli','heli','heli'],
+    river:false
+  },
+  {
+    name:'USS FLEET',num:'08',
+    startPos:new THREE.Vector3(0,100,420),startYaw:0,
+    text:'American fleet: 1 aircraft carrier, 4 warships and 3 submarines. Jets launch from the carrier. 4 escort helicopters. Use flares.',
+    obj:'OBJECTIVE: Sink the entire fleet (carrier + ships + submarines).',
+    targets:[
+      {pos:new THREE.Vector3(0,0,-120),   type:'carrier',    destroyed:false},
+      {pos:new THREE.Vector3(-130,0,-80), type:'destroyer',  destroyed:false},
+      {pos:new THREE.Vector3(130,0,-80),  type:'destroyer',  destroyed:false},
+      {pos:new THREE.Vector3(-90,0,-240), type:'destroyer',  destroyed:false},
+      {pos:new THREE.Vector3(90,0,-240),  type:'destroyer',  destroyed:false},
+      {pos:new THREE.Vector3(-60,0,-170), type:'submarine',  destroyed:false},
+      {pos:new THREE.Vector3(60,0,-170),  type:'submarine',  destroyed:false},
+      {pos:new THREE.Vector3(0,0,-300),   type:'submarine',  destroyed:false},
+    ],
+    wind:new THREE.Vector3(2,0,1),turb:.02,bombs:16,
+    enemies:['jet','jet','jet','heli','heli','heli','heli'],
+    river:false,naval:true
+  },
+  {
+    name:'OPERATION FOREST',num:'09',
+    startPos:new THREE.Vector3(0,260,500),startYaw:Math.PI,
+    text:'You are aboard a Black Hawk at 1500 ft. After 5 seconds you are dropped. Automatic parachute. Land in the forest and destroy the enemy airbase with grenades.',
+    obj:'OBJECTIVE: Destroy the hangar, control tower and fuel depot.',
+    targets:[
+      {pos:new THREE.Vector3(-80,0,-90), type:'hangar', destroyed:false},
+      {pos:new THREE.Vector3(-40,0,-80), type:'tower',  destroyed:false},
+      {pos:new THREE.Vector3(-100,0,-70),type:'fuel',   destroyed:false},
+    ],
+    wind:new THREE.Vector3(0,0,0),turb:0,bombs:0,
+    enemies:[],river:false,para:true
+  },
+  {
+    name:'OPERATION EAGLE',num:'10',
+    startPos:new THREE.Vector3(0,457,40),startYaw:0,
+    text:'The Italian Prime Minister is held captive. A Black Hawk takes you in with 4 soldiers at 1500ft. Automatic parachute. Infiltrate the prison, eliminate the guards, free him and escort him to the Black Hawk.',
+    obj:'OBJECTIVE: Free the Prime Minister and escort him to the extraction Black Hawk.',
+    targets:[], wind:new THREE.Vector3(0,0,0),turb:0,bombs:0,
+    enemies:[],river:false,rescue:true
+  },
+];
+
+// ═══════════════════════════════════════════
+// RUNTIME STATE
+// ═══════════════════════════════════════════
+let curMi=null,mActive=false;
+let acMesh=null,tgtObjs=[],bombs=[],expl=[];
+
+const ac={
+  pos:new THREE.Vector3(),vel:new THREE.Vector3(),
+  pitch:0,roll:0,yaw:Math.PI,
+  pRate:0,rRate:0,yRate:0,
+  throttle:.8,speed:82,gLoad:1,bombCount:8,alive:true
+};
+
+// ═══════════════════════════════════════════
+// INPUT
+// ═══════════════════════════════════════════
+const K={};
+window.addEventListener('keydown',e=>{
+  K[e.code]=true;
+  if(['ArrowUp','ArrowDown','Space','KeyF'].includes(e.code))e.preventDefault();
+  if(e.code==='KeyE'&&mActive)dropBomb();
+  if(e.code==='KeyV'&&mActive)toggleView();
+  if(e.code==='KeyB'&&mActive)toggleBombSight();
+  if(e.code==='KeyR')document.getElementById('ctrl').classList.toggle('on');
+  // Space = flare (infinite, always works)
+  if(e.code==='Space'&&mActive&&ac.alive&&!paraMode){
+    if(flareCooldown<=0){ deployFlare(); flareCooldown=0.4; }
+  }
+  // G = grenade (para mission only)
+  // G key handled by separate listener below (paraMode system)
+});
+window.addEventListener('keyup',e=>{K[e.code]=false;});
+
+let viewMode='chase',bombSight=false;
+function toggleView(){viewMode=viewMode==='chase'?'cockpit':'chase';document.getElementById('h-view').textContent=viewMode==='chase'?'CHASE':'COCKPIT';notify(viewMode==='chase'?'VISUALE CHASE':'VISUALE COCKPIT');}
+function toggleBombSight(){bombSight=!bombSight;document.getElementById('bsight').style.display=bombSight?'block':'none';notify(bombSight?'MIRINO ON':'MIRINO OFF');}
+
+// ═══════════════════════════════════════════
+// NOTIFY
+// ═══════════════════════════════════════════
+let ntT=null;
+function notify(msg){const el=document.getElementById('notif');el.textContent=msg;el.classList.add('on');clearTimeout(ntT);ntT=setTimeout(()=>el.classList.remove('on'),3200);}
+
+// ═══════════════════════════════════════════
+// MISSION FLOW
+// ═══════════════════════════════════════════
+function selectMission(i){
+  curMi=i;const m=MISSIONS[i];
+  document.getElementById('b-title').textContent=`MISSION ${m.num}: ${m.name}`;
+  document.getElementById('b-text').textContent=m.text;
+  document.getElementById('b-obj').textContent=m.obj;
+  document.getElementById('msel').style.display='none';
+  document.getElementById('brief').classList.add('on');
+}
+function startMission(){
+  document.getElementById('brief').classList.remove('on');
+  if(MISSIONS[curMi].rescue){ initRescueMission(); }
+  else if(MISSIONS[curMi].para){ initParaMission(); }
+  else { initMission(curMi); }
+}
+
+function initMission(i){
+  const m=MISSIONS[i];
+  bombs.forEach(b=>{scene.remove(b.mesh);b.trail.forEach(t=>scene.remove(t));});bombs=[];
+  expl.forEach(e=>{scene.remove(e.grp);if(e.fl)scene.remove(e.fl);});expl=[];
+  enemies.forEach(e=>scene.remove(e.mesh));enemies=[];
+  enemyMissiles.forEach(e=>scene.remove(e.mesh));enemyMissiles=[];
+  flares.forEach(f=>scene.remove(f.mesh));flares=[];flareCooldown=0;
+  ac.pos.copy(m.startPos);ac.yaw=m.startYaw;ac.pitch=0;ac.roll=0;
+  ac.pRate=0;ac.rRate=0;ac.yRate=0;
+  ac.vel.set(-Math.sin(m.startYaw)*35,0,-Math.cos(m.startYaw)*35);
+  ac.throttle=.5;ac.speed=35;ac.gLoad=1;ac.alive=true;ac.bombCount=16;ac.spawnAge=0;
+  bullets.forEach(b=>scene.remove(b.mesh));bullets=[];
+
+  buildTerrain(i);
+
+  // naval mission: replace terrain with ocean
+  if(m.naval) buildOcean();
+
+  // river
+  if(m.river) makeRiver(scene);
+
+  tgtObjs.forEach(t=>scene.remove(t.mesh));tgtObjs=[];
+  m.targets.forEach(td=>{
+    td.destroyed=false;
+    let mesh;
+    if(td.type==='farmhouse')    mesh=makeFarmhouse();
+    else if(td.type==='barn')    mesh=makeBarn();
+    else if(td.type==='factory') mesh=makeFactory();
+    else if(td.type==='football')mesh=makeFootballField();
+    else if(td.type==='skyscraper')mesh=makeSkyscraper();
+    else if(td.type==='stadium') mesh=makeStadium();
+    else if(td.type==='hangar')  mesh=makeHangar();
+    else if(td.type==='tower')   mesh=makeControlTower();
+    else if(td.type==='fuel')    mesh=makeFuelTank();
+    else if(td.type==='runway')  mesh=makeRunway();
+    else if(td.type==='tank')    mesh=makeTank();
+    else if(td.type==='destroyer') mesh=makeDestroyer();
+    else if(td.type==='carrier')   mesh=makeCarrier();
+    else if(td.type==='submarine') mesh=makeSubmarine();
+    else if(td.type==='whitehouse') mesh=makeWhiteHouse();
+    else mesh=makeFortress();
+    mesh.position.set(td.pos.x,0,td.pos.z);mesh.castShadow=true;scene.add(mesh);
+    const radius=td.type==='stadium'?65:td.type==='runway'?18:td.type==='factory'?22:td.type==='skyscraper'?14:td.type==='hangar'?22:td.type==='tank'?6:td.type==='destroyer'?28:td.type==='carrier'?80:td.type==='submarine'?28:td.type==='whitehouse'?45:12;
+    const height=td.type==='stadium'?35:td.type==='runway'?2:td.type==='factory'?38:td.type==='skyscraper'?110:td.type==='hangar'?20:td.type==='tower'?45:td.type==='tank'?6:td.type==='destroyer'?40:td.type==='carrier'?50:td.type==='submarine'?15:td.type==='whitehouse'?32:20;
+    const hp=td.type==='skyscraper'?10:td.type==='tank'?3:td.type==='destroyer'?15:td.type==='carrier'?25:td.type==='submarine'?8:td.type==='whitehouse'?20:6;
+    tgtObjs.push({mesh,data:td,radius,height,hp,maxHp:hp});
+  });
+
+  // spawn enemy aircraft
+  if(m.enemies&&m.enemies.length>0) spawnEnemies(m.enemies);
+
+  if(acMesh)scene.remove(acMesh);
+  acMesh=buildB2();acMesh.position.copy(ac.pos);acMesh.castShadow=true;scene.add(acMesh);
+
+  snapCamera();
+  document.getElementById('h-mis').textContent=m.num;
+  viewMode='chase';bombSight=false;
+  document.getElementById('bsight').style.display='none';
+  document.getElementById('h-view').textContent='CHASE';
+  mActive=true;
+  updateHUD();buildArrows();
+  notify(`▶ MISSION ${m.num}: ${m.name}`);
+}
+
+function checkWin(){
+  if(!mActive)return;
+  const m=MISSIONS[curMi];
+  if(m.targets.every(t=>t.destroyed))setTimeout(()=>endMission(true),800);
+}
+function endMission(ok){
+  mActive=false;
+  document.getElementById('arrows').innerHTML='';
+  document.getElementById('rtitle').textContent=ok?'MISSION SUCCESS':'MISSION FAILED';
+  document.getElementById('rtitle').className=ok?'rtok':'rtno';
+  document.getElementById('rsub').textContent=ok?'All targets eliminated.':'Aircraft destroyed. Mission failed.';
+  document.getElementById('result').classList.add('on');
+  if(currentNick) recordMissionResult(curMi, ok);
+}
+function toMenu(){
+  document.getElementById('result').classList.remove('on');
+  document.getElementById('msel').style.display='flex';
+  if(paraMode){
+    // clean up para mission without triggering result screen again
+    paraMode=false;
+    if(bHawkMesh){scene.remove(bHawkMesh);bHawkMesh=null;}
+    if(soldierMesh){scene.remove(soldierMesh);soldierMesh=null;}
+    if(chuteMesh){scene.remove(chuteMesh);chuteMesh=null;}
+    if(paraTargetMesh){scene.remove(paraTargetMesh);paraTargetMesh=null;}
+    npcSoldiers.forEach(n=>{scene.remove(n.mesh);if(n.chuteMesh)scene.remove(n.chuteMesh);});npcSoldiers=[];
+    enemySoldiers.forEach(e=>scene.remove(e.mesh));enemySoldiers=[];
+    grenades.forEach(gr=>scene.remove(gr.mesh));grenades=[];
+    PARA_FOREST_OBJS.forEach(o=>scene.remove(o));PARA_FOREST_OBJS.length=0;
+  }
+  if(rescueMode){
+    rescueMode=false;
+    document.getElementById('xhair').style.display='none';
+    if(rescueBHawk){scene.remove(rescueBHawk);rescueBHawk=null;}
+    if(rescueExitHawk){scene.remove(rescueExitHawk);rescueExitHawk=null;}
+    if(rescueSoldier){scene.remove(rescueSoldier);rescueSoldier=null;}
+    if(rescueChute){scene.remove(rescueChute);rescueChute=null;}
+    if(rescuePrisonMesh){scene.remove(rescuePrisonMesh);rescuePrisonMesh=null;}
+    if(rescuePresident){scene.remove(rescuePresident);rescuePresident=null;}
+    rescueNPCs.forEach(n=>{scene.remove(n.mesh);if(n.chute)scene.remove(n.chute);});rescueNPCs=[];
+    rescueEnemies.forEach(e=>scene.remove(e.mesh));rescueEnemies=[];
+    rescueBullets.forEach(b=>scene.remove(b.mesh));rescueBullets=[];
+    RESCUE_FOREST_OBJS.forEach(o=>scene.remove(o));RESCUE_FOREST_OBJS.length=0;
+    document.getElementById('lb-bom').textContent='BOMBS LEFT';
+  }
+  if(acMesh){scene.remove(acMesh);acMesh=null;}
+  bombs.forEach(b=>{scene.remove(b.mesh);b.trail.forEach(t=>scene.remove(t));});bombs=[];
+  bullets.forEach(b=>scene.remove(b.mesh));bullets=[];
+  enemies.forEach(e=>scene.remove(e.mesh));enemies=[];
+  enemyMissiles.forEach(m=>scene.remove(m.mesh));enemyMissiles=[];
+  expl.forEach(e=>{scene.remove(e.grp);if(e.fl)scene.remove(e.fl);});expl=[];
+}
+
+// ═══════════════════════════════════════════
+// CAMERA — FULLY FIXED, NO LERP
+// ═══════════════════════════════════════════
+function snapCamera(){
+  if(!ac.alive&&!acMesh)return;
+  if(viewMode==='chase'){
+    // always exactly BEHIND the aircraft
+    const BACK=60, UP=18;
+    const bx=Math.sin(ac.yaw)*BACK;
+    const bz=Math.cos(ac.yaw)*BACK;
+    camera.position.set(ac.pos.x+bx, ac.pos.y+UP+ac.roll*5, ac.pos.z+bz);
+    // look slightly ahead of aircraft
+    const lookX=ac.pos.x - Math.sin(ac.yaw)*20;
+    const lookZ=ac.pos.z - Math.cos(ac.yaw)*20;
+    camera.lookAt(lookX, ac.pos.y + ac.pitch*15, lookZ);
+  } else {
+    // cockpit — inside aircraft looking FORWARD
+    const fx=-Math.sin(ac.yaw)*Math.cos(ac.pitch);
+    const fy=Math.sin(ac.pitch);
+    const fz=-Math.cos(ac.yaw)*Math.cos(ac.pitch);
+    // sit inside the cockpit (slightly forward and up from center)
+    camera.position.set(ac.pos.x+fx*3, ac.pos.y+2.5, ac.pos.z+fz*3);
+    // look far ahead in the flight direction
+    camera.lookAt(ac.pos.x+fx*500, ac.pos.y+fy*500, ac.pos.z+fz*500);
+  }
+}
+
+// ═══════════════════════════════════════════
+// TARGET SCREEN ARROWS — show where house is
+// ═══════════════════════════════════════════
+const arrowEls=[];
+function buildArrows(){
+  document.getElementById('arrows').innerHTML='';
+  arrowEls.length=0;
+  tgtObjs.forEach((tobj,i)=>{
+    const el=document.createElement('div');
+    el.className='tarrow';
+    el.innerHTML=`<div class="tarrow-inner"><div class="tarrow-label">T${i+1}</div><div class="tarrow-tri"></div><div class="tdist" id="adist${i}">--</div></div>`;
+    document.getElementById('arrows').appendChild(el);
+    arrowEls.push(el);
+  });
+}
+
+const _v3=new THREE.Vector3(),_ndc=new THREE.Vector3();
+function updateArrows(){
+  tgtObjs.forEach((tobj,i)=>{
+    if(tobj.data.destroyed){arrowEls[i].style.display='none';return;}
+    arrowEls[i].style.display='block';
+
+    // world pos of target (top of beacon)
+    _v3.set(tobj.mesh.position.x,tobj.mesh.position.y+22,tobj.mesh.position.z);
+    _ndc.copy(_v3).project(camera);
+
+    const dist=Math.round(ac.pos.distanceTo(tobj.mesh.position));
+    document.getElementById(`adist${i}`).textContent=`${dist}m`;
+
+    const W=innerWidth,H=innerHeight;
+    const sx=(_ndc.x*.5+.5)*W;
+    const sy=(-.5*_ndc.y+.5)*H;
+    const inFront=_ndc.z<1;
+
+    if(inFront&&sx>60&&sx<W-60&&sy>60&&sy<H-120){
+      // target is on screen — show arrow at its position
+      arrowEls[i].style.left=sx+'px';
+      arrowEls[i].style.top=sy+'px';
+    } else {
+      // target is off-screen — clamp arrow to screen edge with direction pointer
+      const cx=W/2,cy=H/2;
+      let dx=inFront?sx-cx:cx-sx, dy=inFront?sy-cy:cy-sy;
+      if(!inFront){dx=-dx;dy=-dy;}
+      const angle=Math.atan2(dy,dx);
+      const pad=55;
+      const ex=cx+Math.cos(angle)*(W/2-pad);
+      const ey=cy+Math.sin(angle)*(H/2-pad);
+      arrowEls[i].style.left=Math.max(pad,Math.min(W-pad,ex))+'px';
+      arrowEls[i].style.top=Math.max(pad,Math.min(H-pad,ey))+'px';
+    }
+  });
+}
+
+// ═══════════════════════════════════════════
+// AIRCRAFT PHYSICS
+// A=sinistra, D=destra, W=su, S=giù
+// ═══════════════════════════════════════════
+const G=9.81;
+const BASE_SPEED = 55;
+let bullets=[], gunCooldown=0;
+
+function updateAC(dt){
+  if(!mActive||!ac.alive)return;
+
+  // ── INPUTS ──
+  // W = su (nose up / climb), S = giù (nose down / dive)
+  // A = sinistra, D = destra
+  const pitchIn=(K['KeyW']?1:0)-(K['KeyS']?1:0); // W=+pitch=su, S=-pitch=giù
+  const yawIn  =(K['KeyA']?1:0)-(K['KeyD']?1:0); // A=sinistra(+yaw), D=destra(-yaw)
+  if(K['ArrowUp'])   ac.throttle=Math.min(1,ac.throttle+dt*1.2);
+  if(K['ArrowDown']) ac.throttle=Math.max(0.05,ac.throttle-dt*1.2);
+
+  // MITRAGLIATRICE — tasto F o Space
+  gunCooldown-=dt;
+  if((K['KeyF'])&&gunCooldown<=0&&mActive){
+    fireBullet();
+    gunCooldown=0.08; // 12 rounds/sec
+  }
+
+  // ── ATTITUDE — direct, fast response ──
+  const PITCH_SPEED=2.2;
+  const YAW_SPEED=2.0;
+  ac.pitch += pitchIn * PITCH_SPEED * dt;
+  ac.yaw   += yawIn   * YAW_SPEED   * dt;
+  const targetRoll = -yawIn * 0.5;
+  ac.roll += (targetRoll - ac.roll) * dt * 9.0;
+  ac.pitch = Math.max(-.6, Math.min(.6, ac.pitch));
+  if(pitchIn===0) ac.pitch *= (1 - dt*4.0);
+
+  // ── SPEED ──
+  const targetSpeed = BASE_SPEED*(0.3 + ac.throttle*0.7);
+  ac.speed += (targetSpeed - ac.speed)*dt*2.5;
+
+  const fwdX=-Math.sin(ac.yaw);
+  const fwdZ=-Math.cos(ac.yaw);
+  // pitch up = nose up = climb
+  const targetVY = ac.pitch * ac.speed * 1.8;
+  ac.vel.x = fwdX*ac.speed;
+  ac.vel.z = fwdZ*ac.speed;
+  ac.vel.y += (targetVY - ac.vel.y)*dt*6.0;
+
+  ac.gLoad=1.0+Math.abs(ac.pitch)*2;
+  ac.pos.addScaledVector(ac.vel,dt);
+
+  // ── BUILDING COLLISIONS — skip first 2 seconds after spawn ──
+  if(ac.spawnAge===undefined)ac.spawnAge=0;
+  ac.spawnAge+=dt;
+  if(ac.spawnAge>2){
+  for(const tobj of tgtObjs){
+    if(tobj.data.destroyed)continue;
+    const dx=ac.pos.x-tobj.mesh.position.x;
+    const dz=ac.pos.z-tobj.mesh.position.z;
+    if(Math.abs(dx)>280||Math.abs(dz)>280)continue;
+    const r=tobj.radius||25;
+    const h=tobj.height||80;
+    const vertHit=ac.pos.y<(tobj.mesh.position.y+h) && ac.pos.y>tobj.mesh.position.y-2;
+    if(!vertHit)continue;
+
+    // fuselage hit only
+    const fuseHit=Math.sqrt(dx*dx+dz*dz)<r;
+
+    if(fuseHit){
+      spawnExplosion(ac.pos.clone());
+      tobj.data.destroyed=true;
+      spawnExplosion(tobj.mesh.position.clone());
+      setTimeout(()=>scene.remove(tobj.mesh),300);
+      notify('💥 COLLISION! AIRCRAFT DESTROYED!');
+      if(acMesh){scene.remove(acMesh);acMesh=null;}
+      ac.alive=false;
+      setTimeout(()=>endMission(false),2200);
+      return;
+    }
+  }
+  }
+
+  // ── GROUND CRASH — only if below 8m above terrain AND speed downward ──
+  const groundLevel = MISSIONS[curMi]?.naval ? seaY() : terrY(ac.pos.x,ac.pos.z);
+  if(ac.pos.y < groundLevel+6 && ac.vel.y < -2){
+    spawnExplosion(ac.pos.clone());
+    if(acMesh){scene.remove(acMesh);acMesh=null;}
+    ac.alive=false;
+    setTimeout(()=>endMission(false),2200);
+    return;
+  }
+
+  if(acMesh){
+    acMesh.position.copy(ac.pos);
+    acMesh.rotation.order='YXZ';
+    acMesh.rotation.y=ac.yaw;
+    acMesh.rotation.x=-ac.pitch; // positive pitch = nose up = negative X rotation
+    acMesh.rotation.z=ac.roll;
+  }
+}
+
+// ═══════════════════════════════════════════
+// MACHINE GUN — visible tracers
+// ═══════════════════════════════════════════
+function fireBullet(){
+  // Tracer: elongated bright capsule
+  const grp=new THREE.Group();
+  // main bright core
+  const core=new THREE.Mesh(
+    new THREE.CylinderGeometry(.18,.18,3.5,6),
+    new THREE.MeshBasicMaterial({color:0xffee00})
+  );
+  core.rotation.x=Math.PI/2;
+  grp.add(core);
+  // glowing halo
+  const halo=new THREE.Mesh(
+    new THREE.CylinderGeometry(.45,.45,3.5,6),
+    new THREE.MeshBasicMaterial({color:0xff8800,transparent:true,opacity:.45})
+  );
+  halo.rotation.x=Math.PI/2;
+  grp.add(halo);
+
+  // point light for local glow effect
+  const fl=new THREE.PointLight(0xffaa00,2.5,18);
+  grp.add(fl);
+
+  grp.position.copy(ac.pos);
+  // orient along flight direction
+  grp.rotation.order='YXZ';
+  grp.rotation.y=ac.yaw;
+  grp.rotation.x=-ac.pitch;
+  scene.add(grp);
+
+  const fwdX=-Math.sin(ac.yaw);
+  const fwdZ=-Math.cos(ac.yaw);
+  const spd=380;
+  const vel=new THREE.Vector3(
+    fwdX*spd,
+    ac.pitch*spd*1.2,
+    fwdZ*spd
+  );
+  bullets.push({mesh:grp,pos:ac.pos.clone(),vel,age:0,active:true,trail:[]});
+}
+
+// Shared geometry for bullet trails (no per-frame allocation)
+const TRAIL_GEO=new THREE.SphereGeometry(.2,4,3);
+const TRAIL_MAT=new THREE.MeshBasicMaterial({color:0xff6600,transparent:true,opacity:.6});
+
+function updateBullets(dt){
+  bullets.forEach(b=>{
+    if(!b.active)return;
+    b.age+=dt;
+    if(b.age>2){
+      b.trail.forEach(t=>scene.remove(t.mesh));
+      scene.remove(b.mesh);b.active=false;return;
+    }
+    b.vel.y-=G*dt*3;
+    b.pos.addScaledVector(b.vel,dt);
+    b.mesh.position.copy(b.pos);
+    const spd=b.vel.length();
+    if(spd>1){
+      b.mesh.rotation.y=Math.atan2(-b.vel.x,-b.vel.z);
+      b.mesh.rotation.x=Math.asin(Math.max(-1,Math.min(1,b.vel.y/spd)));
+    }
+
+    // trail — only every 3 frames (reduced from every frame)
+    b.trailTick=(b.trailTick||0)+dt;
+    if(b.trailTick>0.06){
+      b.trailTick=0;
+      const mat=TRAIL_MAT.clone(); // clone only material (cheap), share geo
+      const t=new THREE.Mesh(TRAIL_GEO,mat);
+      t.position.copy(b.pos);
+      scene.add(t);
+      b.trail.push({mesh:t,age:0});
+    }
+    b.trail.forEach(t=>{
+      t.age+=dt;
+      t.mesh.material.opacity=Math.max(0,.6-t.age/.1);
+    });
+    b.trail=b.trail.filter(t=>{
+      if(t.age>.1){scene.remove(t.mesh);t.mesh.material.dispose();return false;}
+      return true;
+    });
+
+    // hit ground
+    if(b.pos.y < (MISSIONS[curMi]?.naval ? seaY() : terrY(b.pos.x,b.pos.z))+1){
+      b.trail.forEach(t=>{scene.remove(t.mesh);t.mesh.material.dispose();});
+      scene.remove(b.mesh);b.active=false;return;
+    }
+
+    // hit buildings
+    for(const tobj of tgtObjs){
+      if(tobj.data.destroyed)continue;
+      const dx=b.pos.x-tobj.mesh.position.x;
+      const dz=b.pos.z-tobj.mesh.position.z;
+      if(Math.sqrt(dx*dx+dz*dz)<(tobj.radius||25) && b.pos.y<(tobj.mesh.position.y+(tobj.height||80))){
+        tobj.hp=(tobj.hp||10)-1;
+        if(tobj.hp<=0){
+          tobj.data.destroyed=true;
+          spawnExplosion(tobj.mesh.position.clone());
+          setTimeout(()=>scene.remove(tobj.mesh),300);
+          notify('🎯 TARGET DESTROYED!');
+          setTimeout(checkWin,900);
+        }
+        b.trail.forEach(t=>{scene.remove(t.mesh);t.mesh.material.dispose();});
+        scene.remove(b.mesh);b.active=false;return;
+      }
+    }
+    // hit enemies
+    for(const e of enemies){
+      if(!e.alive)continue;
+      if(b.pos.distanceTo(e.mesh.position)<8){
+        e.hp--;
+        if(e.hp<=0){
+          e.alive=false;
+          spawnExplosion(e.mesh.position.clone());
+          scene.remove(e.mesh);
+          notify('💥 ENEMY DOWN!');
+        }
+        b.trail.forEach(t=>{scene.remove(t.mesh);t.mesh.material.dispose();});
+        scene.remove(b.mesh);b.active=false;return;
+      }
+    }
+  });
+  bullets=bullets.filter(b=>b.active);
+}
+
+// ═══════════════════════════════════════════
+// BOMB DROP
+// ═══════════════════════════════════════════
+function dropBomb(){
+  if(!mActive||!ac.alive||ac.bombCount<=0)return;
+  ac.bombCount--;updateHUD();
+
+  const grp=new THREE.Group();
+  const body=new THREE.Mesh(
+    new THREE.CylinderGeometry(.22,.22,2.2,8),
+    new THREE.MeshStandardMaterial({color:0x2a2a2a,roughness:.85})
+  );
+  body.rotation.x=Math.PI/2; grp.add(body);
+  const nose=new THREE.Mesh(
+    new THREE.ConeGeometry(.22,.8,8),
+    new THREE.MeshStandardMaterial({color:0x1a1a1a})
+  );
+  nose.rotation.x=-Math.PI/2; nose.position.z=1.5; grp.add(nose);
+  for(let i=0;i<4;i++){
+    const fin=new THREE.Mesh(
+      new THREE.BoxGeometry(.08,.5,.6),
+      new THREE.MeshStandardMaterial({color:0x222222})
+    );
+    fin.rotation.z=i*Math.PI/2;
+    fin.position.set(Math.sin(i*Math.PI/2)*.24,Math.cos(i*Math.PI/2)*.24,-1.0);
+    grp.add(fin);
+  }
+  grp.position.copy(ac.pos).sub(new THREE.Vector3(0,2,0));
+  scene.add(grp);
+
+  // inherit aircraft velocity at drop moment
+  bombs.push({
+    mesh:grp,
+    pos:grp.position.clone(),
+    vel:ac.vel.clone(),
+    active:true,
+    age:0,
+    trail:[],
+    trailTick:0
+  });
+  notify('🔴 BOMB AWAY');
+  if(ac.bombCount===0)setTimeout(()=>notify('⚠ NO BOMBS LEFT'),1500);
+}
+
+const BOMB_TRAIL_GEO=new THREE.SphereGeometry(.12,4,3);
+
+function updateBombs(dt){
+  bombs.forEach(b=>{
+    if(!b.active)return;
+    b.age+=dt;
+
+    // pure gravity + tiny drag
+    b.vel.y -= G*dt;
+    b.vel.x *= (1 - 0.004*dt);
+    b.vel.z *= (1 - 0.004*dt);
+
+    b.pos.addScaledVector(b.vel,dt);
+    b.mesh.position.copy(b.pos);
+
+    // orient nose along velocity vector
+    if(b.vel.length()>1){
+      const pitch=Math.asin(Math.max(-1,Math.min(1, b.vel.clone().normalize().y)));
+      const yaw=Math.atan2(-b.vel.x,-b.vel.z);
+      b.mesh.rotation.set(0,yaw,0);
+      b.mesh.rotateX(-pitch);
+    }
+
+    // smoke trail
+    b.trailTick+=dt;
+    if(b.trailTick>0.07){
+      b.trailTick=0;
+      const mat=new THREE.MeshBasicMaterial({color:0x999999,transparent:true,opacity:.35});
+      const t=new THREE.Mesh(BOMB_TRAIL_GEO,mat);
+      t.position.copy(b.pos); scene.add(t); b.trail.push({mesh:t,age:0});
+    }
+    b.trail.forEach(t=>{ t.age+=dt; t.mesh.material.opacity=Math.max(0,.35-t.age*.7); });
+    b.trail=b.trail.filter(t=>{
+      if(t.age>.5){scene.remove(t.mesh);t.mesh.material.dispose();return false;}
+      return true;
+    });
+
+    // ground/sea hit
+    const gh=MISSIONS[curMi]?.naval ? seaY() : terrY(b.pos.x,b.pos.z);
+    if(b.pos.y<=gh+1){
+      spawnExplosion(b.pos.clone());
+      b.trail.forEach(t=>{scene.remove(t.mesh);t.mesh.material.dispose();});
+      scene.remove(b.mesh); b.active=false;
+      tgtObjs.forEach((tobj,ti)=>{
+        if(tobj.data.destroyed)return;
+        if(b.pos.distanceTo(tobj.mesh.position)<70){
+          tobj.data.destroyed=true;
+          spawnExplosion(tobj.mesh.position.clone());
+          setTimeout(()=>scene.remove(tobj.mesh),350);
+          notify(`🎯 TARGET T${ti+1} DESTROYED!`);
+          setTimeout(checkWin,900);
+        }
+      });
+    }
+  });
+  bombs=bombs.filter(b=>b.active||b.trail.length>0);
+}
+
+// ═══════════════════════════════════════════
+// EXPLOSIONS — optimized
+// ═══════════════════════════════════════════
+const EXPL_SMOKE_MAT=new THREE.MeshBasicMaterial({color:0x2a2a2a,transparent:true,opacity:.75});
+const EXPL_DEBRIS_MAT=new THREE.MeshStandardMaterial({color:0x8b4513,roughness:1,transparent:true,opacity:1});
+
+function spawnExplosion(pos){
+  const grp=new THREE.Group();const parts=[];
+  const fbMat=new THREE.MeshBasicMaterial({color:0xff5500,transparent:true,opacity:1});
+  const fb=new THREE.Mesh(new THREE.SphereGeometry(9,8,6),fbMat);grp.add(fb);
+  const coreMat=new THREE.MeshBasicMaterial({color:0xffee00,transparent:true,opacity:1});
+  const core=new THREE.Mesh(new THREE.SphereGeometry(5,6,5),coreMat);grp.add(core);
+  // smoke puffs — fewer, shared material clones only for opacity
+  for(let i=0;i<6;i++){
+    const sm=new THREE.Mesh(new THREE.SphereGeometry(3+Math.random()*4,5,4),EXPL_SMOKE_MAT.clone());
+    sm.position.set((Math.random()-.5)*12,Math.random()*8,(Math.random()-.5)*12);
+    sm.userData={vy:2+Math.random()*4,vx:(Math.random()-.5)*2.5,vz:(Math.random()-.5)*2.5};
+    grp.add(sm);parts.push({mesh:sm,type:'smoke'});
+  }
+  // debris — fewer pieces, shared material
+  for(let i=0;i<8;i++){
+    const d=new THREE.Mesh(new THREE.BoxGeometry(.5+Math.random()*.6,.5+Math.random()*.6,.5+Math.random()*.6),EXPL_DEBRIS_MAT.clone());
+    const spd=10+Math.random()*22,ang=Math.random()*Math.PI*2,elev=Math.random()*Math.PI*.5;
+    d.userData={vel:new THREE.Vector3(Math.cos(ang)*Math.cos(elev)*spd,(Math.sin(elev)*spd)+5,Math.sin(ang)*Math.cos(elev)*spd),rot:new THREE.Vector3((Math.random()-.5)*8,(Math.random()-.5)*8,(Math.random()-.5)*8)};
+    grp.add(d);parts.push({mesh:d,type:'debris'});
+  }
+  grp.position.copy(pos);scene.add(grp);
+  const fl=new THREE.PointLight(0xff5500,180,200);fl.position.copy(pos);scene.add(fl);
+  expl.push({grp,parts,fb,core,fbMat,coreMat,fl,age:0,max:3.5});
+}
+function updateExplosions(dt){
+  expl.forEach(e=>{
+    e.age+=dt;const t=e.age/e.max;
+    const fbs=t<.3?t/.3*3.5:(1-t)*3.5;
+    e.fb.scale.setScalar(Math.max(0,fbs));e.core.scale.setScalar(Math.max(0,fbs*.55));
+    e.fbMat.opacity=Math.max(0,1-t);e.coreMat.opacity=Math.max(0,1-t*2.2);
+    e.fl.intensity=Math.max(0,220*(1-t*2.8));
+    e.parts.forEach(p=>{
+      if(p.type==='debris'){p.mesh.position.addScaledVector(p.mesh.userData.vel,dt);p.mesh.userData.vel.y-=G*dt;p.mesh.rotation.x+=p.mesh.userData.rot.x*dt;p.mesh.rotation.y+=p.mesh.userData.rot.y*dt;p.mesh.material.opacity=Math.max(0,1-t*1.6);p.mesh.material.transparent=true;}
+      else{p.mesh.position.y+=p.mesh.userData.vy*dt;p.mesh.position.x+=p.mesh.userData.vx*dt;p.mesh.position.z+=p.mesh.userData.vz*dt;p.mesh.scale.addScalar(dt*2.2);p.mesh.material.opacity=Math.max(0,.75-t*.9);}
+    });
+  });
+  expl=expl.filter(e=>{if(e.age>=e.max){scene.remove(e.grp);scene.remove(e.fl);return false;}return true;});
+}
+
+// ═══════════════════════════════════════════
+// HUD UPDATE
+// ═══════════════════════════════════════════
+function updateHUD(){
+  if(!mActive||!ac.alive)return;
+  document.getElementById('h-alt').textContent=`${(ac.pos.y*3.281).toFixed(0)} FT`;
+  document.getElementById('h-spd').textContent=`${(ac.speed*1.944).toFixed(0)} KTS`;
+  const vs=ac.vel.y*196.85;
+  document.getElementById('h-vs').textContent=`${vs>=0?'+':''}${vs.toFixed(0)} FPM`;
+  const hdg=((ac.yaw*180/Math.PI)%360+360)%360;
+  document.getElementById('h-hdg').textContent=`${hdg.toFixed(0).padStart(3,'0')}°`;
+  document.getElementById('h-thr').textContent=`${(ac.throttle*100).toFixed(0)}%`;
+  document.getElementById('h-g').textContent=`${ac.gLoad.toFixed(1)} G`;
+  document.getElementById('h-bom').textContent=`${ac.bombCount} 💣`;
+  const left=MISSIONS[curMi]?.targets.filter(t=>!t.destroyed).length??0;
+  document.getElementById('h-tgt').textContent=left===0?'✓ TUTTI':left+' LEFT';
+  document.getElementById('h-pit').textContent=`${(ac.pitch*180/Math.PI).toFixed(1)}°`;
+  document.getElementById('h-rol').textContent=`${(ac.roll*180/Math.PI).toFixed(1)}°`;
+  document.getElementById('ctape').style.transform=`translateX(${-(hdg/360)*560}px)`;
+}
+
+// ═══════════════════════════════════════════
+// MISSION 09 — PARATROOPER
+// Completely separate sub-system. Does NOT
+// touch any other mission code.
+// ═══════════════════════════════════════════
+
+// ── State ──
+let paraMode=false;   // true while mission 09 is active
+let bHawkMesh=null;
+let soldierMesh=null, chuteMesh=null;
+let paraState='c17';  // 'c17' | 'falling' | 'chute' | 'ground'
+let paraTimer=0;
+let paraPos=new THREE.Vector3();
+let paraVel=new THREE.Vector3();
+let paraYaw=0;
+let grenades=[], grenadesLeft=Infinity;
+let npcSoldiers=[];
+let enemySoldiers=[];
+let paraPlayerHP=100;
+let paraJumpVel=0;      // vertical jump velocity
+let paraOnGround=true;  // true when standing on terrain
+let paraTargetMesh=null;   // the airbase to destroy
+let paraTargetDestroyed=false;
+let paraGroundY=0;         // terrain height at landing zone
+const PARA_FOREST_OBJS=[];
+const NPC_COUNT=5;
+// NPC state
+const PARA_SPEED=12, PARA_TURN=2.2;
+
+// ── C-17 Globemaster ──
+function makeBlackHawk(){
+  const g=new THREE.Group();
+  const bodyMat=new THREE.MeshStandardMaterial({color:0x2a2a2a,roughness:.7,metalness:.3});
+  const darkMat=new THREE.MeshStandardMaterial({color:0x1a1a1a,roughness:.8});
+  const glassMat=new THREE.MeshBasicMaterial({color:0x334455,transparent:true,opacity:.7});
+  const rotorMat=new THREE.MeshStandardMaterial({color:0x111111,roughness:.6,metalness:.4});
+
+  // main fuselage
+  const fus=new THREE.Mesh(new THREE.BoxGeometry(2.2,2,7),bodyMat);
+  fus.position.y=0; g.add(fus);
+  // nose (slightly tapered)
+  const noseFus=new THREE.Mesh(new THREE.BoxGeometry(1.8,1.6,3),bodyMat);
+  noseFus.position.set(0,-.1,-4.5); g.add(noseFus);
+  // cockpit glass
+  const glass=new THREE.Mesh(new THREE.BoxGeometry(1.7,1,2),glassMat);
+  glass.position.set(0,.4,-4.2); g.add(glass);
+  // tail boom (long thin)
+  const tail=new THREE.Mesh(new THREE.BoxGeometry(.8,.8,6),bodyMat);
+  tail.position.set(0,.2,5.5); g.add(tail);
+  // tail fin vertical
+  const vfin=new THREE.Mesh(new THREE.BoxGeometry(.15,1.8,1.2),darkMat);
+  vfin.position.set(0,1,8); g.add(vfin);
+  // tail rotor
+  const tailRotorHub=new THREE.Mesh(new THREE.CylinderGeometry(.15,.15,.3,6),darkMat);
+  tailRotorHub.rotation.z=Math.PI/2; tailRotorHub.position.set(.5,.8,8.2); g.add(tailRotorHub);
+  [-1,1].forEach(s=>{
+    const tb=new THREE.Mesh(new THREE.BoxGeometry(.08,.9,2.2),rotorMat);
+    tb.rotation.z=s*Math.PI/2; tb.position.set(.65,.8,8.2); g.add(tb);
+  });
+  // skids
+  [-1,1].forEach(s=>{
+    const skid=new THREE.Mesh(new THREE.BoxGeometry(.15,.15,6.5),darkMat);
+    skid.position.set(s*1.3,-1.2,-.3); g.add(skid);
+    // struts
+    [-1.5,1.5].forEach(sz=>{
+      const strut=new THREE.Mesh(new THREE.BoxGeometry(.12,.9,.12),darkMat);
+      strut.position.set(s*1.1,-.7,sz); g.add(strut);
+    });
+  });
+  // main rotor hub
+  const hub=new THREE.Mesh(new THREE.CylinderGeometry(.3,.3,.4,8),darkMat);
+  hub.position.set(0,1.4,-.5); g.add(hub);
+  // 4 main rotor blades (will be animated via userData)
+  const rotorGrp=new THREE.Group();
+  rotorGrp.position.set(0,1.6,-.5);
+  for(let i=0;i<4;i++){
+    const blade=new THREE.Mesh(
+      new THREE.BoxGeometry(10,.08,.55),
+      rotorMat
+    );
+    blade.rotation.y=i*Math.PI/2;
+    rotorGrp.add(blade);
+  }
+  g.add(rotorGrp);
+  g.userData.rotorGrp=rotorGrp;
+  // side doors (open dark rectangle)
+  [-1,1].forEach(s=>{
+    const door=new THREE.Mesh(new THREE.BoxGeometry(.1,1.4,2),darkMat);
+    door.position.set(s*1.1,.1,0); g.add(door);
+  });
+  // exhaust stacks
+  [-0.6,0.6].forEach(x=>{
+    const ex=new THREE.Mesh(new THREE.CylinderGeometry(.2,.2,.6,6),darkMat);
+    ex.position.set(x,1.4,-.2); g.add(ex);
+  });
+  return g;
+}
+
+// ── Soldier mesh ──
+function makeSoldier(){
+  const g=new THREE.Group();
+  const camo=new THREE.MeshStandardMaterial({color:0x3a4a28,roughness:.9});
+  const skin=new THREE.MeshStandardMaterial({color:0xcc9966,roughness:.8});
+  const helmet=new THREE.MeshStandardMaterial({color:0x2a3a18,roughness:.9});
+  const gear=new THREE.MeshStandardMaterial({color:0x4a5a30,roughness:.85});
+  // legs
+  [-0.3,0.3].forEach(x=>{
+    const leg=new THREE.Mesh(new THREE.CylinderGeometry(.25,.22,2,6),camo);leg.position.set(x,-1.8,0);g.add(leg);
+    const boot=new THREE.Mesh(new THREE.BoxGeometry(.5,.4,.7),new THREE.MeshStandardMaterial({color:0x222211,roughness:.95}));
+    boot.position.set(x,-2.9,.1);g.add(boot);
+  });
+  // torso with vest
+  const torso=new THREE.Mesh(new THREE.BoxGeometry(1.1,1.5,.7),camo);torso.position.y=-.3;g.add(torso);
+  const vest=new THREE.Mesh(new THREE.BoxGeometry(1.2,1.2,.75),gear);vest.position.set(0,-.2,0);g.add(vest);
+  // arms
+  [-0.65,0.65].forEach(x=>{
+    const arm=new THREE.Mesh(new THREE.CylinderGeometry(.2,.18,1.3,5),camo);
+    arm.rotation.z=x>0?-.3:.3;arm.position.set(x,-.4,0);g.add(arm);
+    const hand=new THREE.Mesh(new THREE.SphereGeometry(.2,5,4),skin);hand.position.set(x*1.15,-.95,0);g.add(hand);
+  });
+  // rifle
+  const rifle=new THREE.Mesh(new THREE.BoxGeometry(.12,.12,1.8),new THREE.MeshStandardMaterial({color:0x1a1a1a,metalness:.6}));
+  rifle.rotation.z=-.3;rifle.position.set(.7,-.5,.2);g.add(rifle);
+  const stock=new THREE.Mesh(new THREE.BoxGeometry(.12,.3,.5),new THREE.MeshStandardMaterial({color:0x3a2a1a}));
+  stock.position.set(.85,-.7,-.5);g.add(stock);
+  // head + helmet
+  const head=new THREE.Mesh(new THREE.SphereGeometry(.42,8,7),skin);head.position.y=.8;g.add(head);
+  const helm=new THREE.Mesh(new THREE.SphereGeometry(.5,8,6,0,Math.PI*2,0,Math.PI*.6),helmet);
+  helm.position.y=.9;g.add(helm);
+  // backpack
+  const pack=new THREE.Mesh(new THREE.BoxGeometry(.7,.9,.5),gear);pack.position.set(0,-.1,-.5);g.add(pack);
+  return g;
+}
+
+// ── Parachute ──
+function makeChute(){
+  const g=new THREE.Group();
+  const chuteTop=new THREE.Mesh(
+    new THREE.SphereGeometry(7,12,6,0,Math.PI*2,0,Math.PI*.5),
+    new THREE.MeshStandardMaterial({color:0xddddcc,roughness:.6,side:THREE.DoubleSide,transparent:true,opacity:.9})
+  );
+  chuteTop.position.y=0; g.add(chuteTop);
+  // panels — alternating colour
+  for(let i=0;i<12;i++){
+    const col=i%2===0?0xddddcc:0x225522;
+    const panel=new THREE.Mesh(
+      new THREE.SphereGeometry(7,2,6,i*Math.PI/6,Math.PI/6,0,Math.PI*.5),
+      new THREE.MeshBasicMaterial({color:col,side:THREE.DoubleSide,transparent:true,opacity:.85})
+    );
+    g.add(panel);
+  }
+  // cords (thin lines down)
+  for(let i=0;i<8;i++){
+    const a=i/8*Math.PI*2;
+    const cord=new THREE.Mesh(
+      new THREE.CylinderGeometry(.04,.04,9,3),
+      new THREE.MeshBasicMaterial({color:0xaaaaaa})
+    );
+    cord.position.set(Math.sin(a)*4,-4.5,Math.cos(a)*4);
+    g.add(cord);
+  }
+  return g;
+}
+
+// ── NPC soldier ──
+function makeNPCSoldier(){
+  const g=makeSoldier();
+  // tint slightly different
+  g.traverse(c=>{if(c.isMesh&&c.material.color){
+    const col=c.material.color.getHex();
+    if(col===0x3a4a28)c.material=new THREE.MeshStandardMaterial({color:0x2a3a22,roughness:.9});
+  }});
+  return g;
+}
+
+// ── Airbase target (simple military base) ──
+function makeParaAirbase(){
+  const g=new THREE.Group();
+  const conc=new THREE.MeshStandardMaterial({color:0x777766,roughness:.9});
+  const dark=new THREE.MeshStandardMaterial({color:0x333322,roughness:.9});
+  const mat=new THREE.MeshStandardMaterial({color:0x556644,roughness:.85});
+  // main building
+  const bld=new THREE.Mesh(new THREE.BoxGeometry(20,6,14),conc);bld.position.y=3;g.add(bld);
+  // control tower
+  const twr=new THREE.Mesh(new THREE.BoxGeometry(5,16,5),conc);twr.position.set(12,8,0);g.add(twr);
+  const cab=new THREE.Mesh(new THREE.BoxGeometry(7,3,7),dark);cab.position.set(12,18,0);g.add(cab);
+  // runway strip
+  const run=new THREE.Mesh(new THREE.BoxGeometry(14,.2,80),dark);run.position.set(-15,.1,0);g.add(run);
+  // parked jet
+  const jb=new THREE.Mesh(new THREE.CylinderGeometry(.6,1,8,5),mat);jb.rotation.x=Math.PI/2;jb.position.set(-12,1,-20);g.add(jb);
+  const jw=new THREE.Mesh(new THREE.BoxGeometry(10,.3,3),mat);jw.position.set(-12,1.5,-20);g.add(jw);
+  // fence posts
+  for(let i=-4;i<=4;i++){
+    const post=new THREE.Mesh(new THREE.CylinderGeometry(.15,.15,4,4),dark);
+    post.position.set(i*6,2,-18);g.add(post);
+    post.position.set(i*6,2,18);g.add(post.clone());
+  }
+  // beacon
+  const bk=new THREE.Mesh(new THREE.CylinderGeometry(.25,.25,22,6),new THREE.MeshBasicMaterial({color:0xff2200}));bk.position.y=11;g.add(bk);
+  const bt=new THREE.Mesh(new THREE.SphereGeometry(.8,8,6),new THREE.MeshBasicMaterial({color:0xff4400}));bt.position.y=22;g.add(bt);
+  return g;
+}
+
+// ── Forest (landing zone decoration) ──
+function buildForest(scene){
+  PARA_FOREST_OBJS.forEach(o=>scene.remove(o));PARA_FOREST_OBJS.length=0;
+  const treeMats=[
+    new THREE.MeshStandardMaterial({color:0x1a4a14,roughness:.95}),
+    new THREE.MeshStandardMaterial({color:0x1e5518,roughness:.95}),
+    new THREE.MeshStandardMaterial({color:0x264d1c,roughness:.95}),
+  ];
+  const trunkMat=new THREE.MeshStandardMaterial({color:0x3a2a14,roughness:.98});
+  // scatter ~80 trees in a rough circle around landing zone
+  for(let i=0;i<80;i++){
+    const a=Math.random()*Math.PI*2, r=40+Math.random()*120;
+    const x=Math.sin(a)*r, z=Math.cos(a)*r-80;
+    // avoid the airbase clearing
+    if(Math.abs(x)<35&&Math.abs(z+80)<40)continue;
+    const h=8+Math.random()*10;
+    const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.4,.5,h*.4,5),trunkMat);
+    trunk.position.set(x,h*.2,z); scene.add(trunk); PARA_FOREST_OBJS.push(trunk);
+    const crown=new THREE.Mesh(new THREE.ConeGeometry(3+Math.random()*2,h,7),treeMats[i%3]);
+    crown.position.set(x,h*.55,z); scene.add(crown); PARA_FOREST_OBJS.push(crown);
+  }
+}
+
+// ── Grenade explosion (bigger than normal) ──
+function spawnGrenadeExplosion(pos){
+  // reuse existing spawnExplosion but scale it up
+  spawnExplosion(pos);
+  // extra big flash
+  const fl2=new THREE.PointLight(0xff8800,400,180);fl2.position.copy(pos);scene.add(fl2);
+  setTimeout(()=>scene.remove(fl2),300);
+}
+
+// ── Init paratrooper mission ──
+function initParaMission(){
+  paraMode=true;
+  paraState='c17';
+  paraTimer=0;
+  paraTargetDestroyed=false;
+  paraPlayerHP=100;
+  paraJumpVel=0;
+  paraOnGround=true;
+  grenades=[];
+  grenadesLeft=Infinity;
+
+  // terrain (reuse normal valley terrain)
+  buildTerrain(8);
+  paraGroundY=valleyHeight(0,-80)+.5;
+
+  // forest decoration
+  buildForest(scene);
+
+  // airbase target at (0,0,-80)
+  if(paraTargetMesh){scene.remove(paraTargetMesh);paraTargetMesh=null;}
+  paraTargetMesh=makeParaAirbase();
+  paraTargetMesh.position.set(0,paraGroundY,-80);
+  scene.add(paraTargetMesh);
+
+  // BlackHawk spawns at 1500ft (~457m) hovering over drop zone
+  if(bHawkMesh){scene.remove(bHawkMesh);bHawkMesh=null;}
+  bHawkMesh=makeBlackHawk();
+  bHawkMesh.position.set(0,457,40);
+  bHawkMesh.rotation.y=Math.PI/4; // angled for cinematic look
+  scene.add(bHawkMesh);
+
+  // soldier hidden under BlackHawk
+  if(soldierMesh){scene.remove(soldierMesh);soldierMesh=null;}
+  soldierMesh=makeSoldier();
+  soldierMesh.visible=false;
+  soldierMesh.position.copy(bHawkMesh.position);
+  scene.add(soldierMesh);
+
+  // NPC squad hidden inside BlackHawk
+  npcSoldiers.forEach(n=>{scene.remove(n.mesh);});npcSoldiers=[];
+  for(let i=0;i<NPC_COUNT;i++){
+    const mesh=makeNPCSoldier();
+    mesh.visible=false;
+    mesh.position.copy(bHawkMesh.position);
+    scene.add(mesh);
+    npcSoldiers.push({mesh, pos:bHawkMesh.position.clone(), yaw:0, state:'follow', vel:null, chuteMesh:null});
+  }
+
+  if(chuteMesh){scene.remove(chuteMesh);chuteMesh=null;}
+
+  paraPos.set(0,457,40);
+  paraVel.set(0,0,0); // hovering
+  paraYaw=Math.PI;
+
+  // camera: side view — sees BlackHawk hovering
+  camera.position.set(80,470,80);
+  camera.lookAt(0,457,40);
+
+  // Spawn enemy soldiers patrolling the airbase
+  enemySoldiers.forEach(e=>scene.remove(e.mesh)); enemySoldiers=[];
+  for(let i=0;i<6;i++){
+    const mesh=makeNPCSoldier();
+    mesh.traverse(ch=>{if(ch.isMesh&&ch.material.color&&ch.material.color.getHex()===0x2a3a22)
+      ch.material=new THREE.MeshStandardMaterial({color:0x4a1a1a,roughness:.9});});
+    const angle=(i/6)*Math.PI*2;
+    const r=28+Math.floor(i/3)*12;
+    const ex=Math.sin(angle)*r, ez=-80+Math.cos(angle)*r;
+    mesh.position.set(ex, paraGroundY, ez);
+    scene.add(mesh);
+    enemySoldiers.push({
+      mesh,
+      pos:new THREE.Vector3(ex, paraGroundY, ez),
+      patrolAngle:angle,
+      patrolSpeed:(i%2===0?1:-1)*0.4,
+      patrolR:r,
+      active:true,
+      alerted:false,
+      shootTimer:Math.random()*1.2
+    });
+  }
+
+  document.getElementById('h-mis').textContent='09';
+  mActive=false; // disable normal B2 loop
+  paraMode=true;
+  notify('▶ MISSION 09: IRON STORM — Black Hawk in position, standby...');
+  updateParaHUD();
+}
+
+// ── Para HUD ──
+function updateParaHUD(){
+  document.getElementById('h-alt').textContent=`${Math.round(paraPos.y*3.281)} FT`;
+  document.getElementById('h-spd').textContent= paraState==='ground'?`${Math.round(Math.sqrt(paraVel.x**2+paraVel.z**2)*1.944)} KTS`:'--';
+  document.getElementById('h-tgt').textContent= paraTargetDestroyed?'✓ BASE':'BASE';
+  document.getElementById('h-bom').textContent='∞ 💣 G';
+  document.getElementById('h-vs').textContent=`❤ ${paraPlayerHP} HP`;
+  document.getElementById('h-vs').textContent= paraState==='falling'||paraState==='chute'?`${Math.round(paraVel.y*196.85)} FPM`:'--';
+}
+
+// ── Spawn NPC squad after landing ──
+function spawnNPCSquad(){
+  for(let i=0;i<NPC_COUNT;i++){
+    const mesh=makeNPCSoldier();
+    // spawn scattered around player landing pos
+    const ox=(Math.random()-.5)*30, oz=(Math.random()-.5)*30;
+    mesh.position.set(paraPos.x+ox, paraGroundY, paraPos.z+oz);
+    scene.add(mesh);
+    npcSoldiers.push({
+      mesh,
+      pos:new THREE.Vector3(paraPos.x+ox, paraGroundY, paraPos.z+oz),
+      yaw:Math.random()*Math.PI*2,
+      state:'follow', // follow player toward target
+    });
+  }
+  notify('🪖 SQUAD LANDED! Lead your soldiers to the base (WASD). G = grenade.');
+}
+
+// ── Update paratrooper mission ──
+function updatePara(dt){
+  if(!paraMode)return;
+
+  paraTimer+=dt;
+
+  // ═══ PHASE 1: BlackHawk hovers at 1500ft, countdown to drop ═══
+  if(paraState==='c17'){
+    // hover with slight drift
+    bHawkMesh.position.x+=Math.sin(paraTimer*.4)*.3*dt;
+    bHawkMesh.position.y=457+Math.sin(paraTimer*.6)*1.5;
+    // animate rotor
+    if(bHawkMesh.userData.rotorGrp) bHawkMesh.userData.rotorGrp.rotation.y+=15*dt;
+
+    // camera: cinematic orbit around BlackHawk
+    const camAngle=paraTimer*.25;
+    camera.position.set(
+      bHawkMesh.position.x+Math.sin(camAngle)*60,
+      bHawkMesh.position.y+12,
+      bHawkMesh.position.z+Math.cos(camAngle)*60
+    );
+    camera.lookAt(bHawkMesh.position);
+
+    const remaining=Math.max(0,5-paraTimer);
+    document.getElementById('para-phase').textContent=
+      `🚁 BLACKHAWK AT 1500 FT — DROP IN ${remaining.toFixed(1)}s`;
+
+    if(paraTimer>=5){
+      paraState='falling';
+      paraTimer=0;
+      // show all soldiers dropping from BlackHawk
+      soldierMesh.visible=true;
+      soldierMesh.position.copy(bHawkMesh.position);
+      paraPos.copy(bHawkMesh.position);
+      paraVel.set(0,-3,0); // drop straight down
+      npcSoldiers.forEach((n,i)=>{
+        n.mesh.visible=true;
+        const ox=(i%2===0?-1:1)*3*(Math.floor(i/2)+1);
+        n.pos.set(paraPos.x+ox, paraPos.y-2, paraPos.z+(i-2)*2);
+        n.mesh.position.copy(n.pos);
+        n.vel=new THREE.Vector3(ox*.2,-3,0);
+      });
+      // BlackHawk flies away after drop
+      notify('💨 DROPPED! SQUAD IN FREE FALL!');
+    }
+    updateParaHUD();
+    return;
+  }
+
+  // ═══ PHASE 2: Free fall ═══
+  if(paraState==='falling'){
+    paraVel.y-=18*dt;
+    if(paraVel.y<-55)paraVel.y=-55;
+    paraPos.addScaledVector(paraVel,dt);
+    soldierMesh.position.copy(paraPos);
+    soldierMesh.rotation.x=.3;
+
+    // C17 keeps flying -Z away
+    bHawkMesh.position.z-=40*dt;
+
+    // NPCs fall alongside player
+    npcSoldiers.forEach((n,i)=>{
+      if(!n.vel) n.vel=new THREE.Vector3(0,-3,0);
+      n.vel.y-=18*dt; if(n.vel.y<-55)n.vel.y=-55;
+      n.pos.addScaledVector(n.vel,dt);
+      n.mesh.position.copy(n.pos);
+      n.mesh.rotation.x=.3;
+    });
+
+    // camera: slightly behind and above, looking down at falling squad
+    camera.position.set(paraPos.x+30, paraPos.y+25, paraPos.z+30);
+    camera.lookAt(paraPos.x, paraPos.y, paraPos.z);
+
+    const chuteIn=Math.max(0,5-paraTimer);
+    document.getElementById('para-phase').textContent=
+      `💨 FREE FALL — CHUTE IN ${chuteIn.toFixed(1)}s`;
+
+    const groundHere=valleyHeight(paraPos.x,paraPos.z);
+    if(paraTimer>=5 || paraPos.y<groundHere+55){
+      paraState='chute';
+      paraTimer=0;
+      soldierMesh.rotation.x=0;
+      if(chuteMesh){scene.remove(chuteMesh);}
+      chuteMesh=makeChute();
+      scene.add(chuteMesh);
+      paraVel.y=Math.max(paraVel.y,-8);
+      paraVel.x*=.3; paraVel.z*=.4;
+      // NPCs get chute meshes too
+      npcSoldiers.forEach(n=>{
+        if(n.vel){n.vel.y=Math.max(n.vel.y,-8);n.vel.x*=.3;n.vel.z*=.4;}
+        if(n.chuteMesh){scene.remove(n.chuteMesh);}
+        n.chuteMesh=makeChute();
+        n.chuteMesh.scale.setScalar(0.7);
+        scene.add(n.chuteMesh);
+      });
+      notify('🪂 PARACHUTES OPEN!');
+    }
+    updateParaHUD();
+    return;
+  }
+
+  // ═══ PHASE 3: Under chute — player steers ═══
+  if(paraState==='chute'){
+    // gentle gravity under chute
+    paraVel.y+= (-6-paraVel.y)*dt*3; // terminal ~6 m/s down
+    // WASD steers horizontal drift
+    const yawIn=(K['KeyA']?1:0)-(K['KeyD']?1:0);
+    paraYaw+=yawIn*1.5*dt;
+    const driftSpd=8;
+    const fwdInput=(K['KeyW']?1:0)-(K['KeyS']?1:0);
+    paraVel.x+= (-Math.sin(paraYaw)*driftSpd*fwdInput - paraVel.x)*dt*3;
+    paraVel.z+= (-Math.cos(paraYaw)*driftSpd*fwdInput - paraVel.z)*dt*3;
+
+    paraPos.addScaledVector(paraVel,dt);
+    soldierMesh.position.copy(paraPos);
+    soldierMesh.rotation.y=paraYaw;
+
+    // chute follows above player
+    chuteMesh.position.set(paraPos.x, paraPos.y+10, paraPos.z);
+
+    // NPCs glide with their chutes
+    npcSoldiers.forEach(n=>{
+      if(!n.vel) n.vel=new THREE.Vector3(0,-6,0);
+      n.vel.y+=(-6-n.vel.y)*dt*3;
+      n.pos.addScaledVector(n.vel,dt);
+      n.mesh.position.copy(n.pos);
+      n.mesh.rotation.x=0;
+      if(n.chuteMesh) n.chuteMesh.position.set(n.pos.x, n.pos.y+7, n.pos.z);
+      const ngh=valleyHeight(n.pos.x,n.pos.z);
+      if(n.pos.y<=ngh+1.2){
+        n.pos.y=ngh+1.2;n.vel.set(0,0,0);
+        if(n.chuteMesh){scene.remove(n.chuteMesh);n.chuteMesh=null;}
+      }
+    });
+
+    // camera: from slightly behind and side during chute descent
+    camera.position.set(paraPos.x+35, paraPos.y+15, paraPos.z+35);
+    camera.lookAt(paraPos.x, paraPos.y, paraPos.z);
+
+    document.getElementById('para-phase').textContent=
+      `🪂 DESCENT — ALT: ${paraPos.y.toFixed(0)}m`;
+
+    // land when hitting ground
+    const gh=valleyHeight(paraPos.x,paraPos.z);
+    if(paraPos.y<=gh+1.2){
+      paraPos.y=gh+1.2;
+      paraVel.set(0,0,0);
+      paraState='ground';
+      paraTimer=0;
+      scene.remove(chuteMesh);chuteMesh=null;
+      paraGroundY=gh+1.2;
+      // position NPCs at landing spots, remove their chutes
+      npcSoldiers.forEach((n,i)=>{
+        const ox=(i%2===0?-1:1)*5*(Math.floor(i/2)+1);
+        n.pos.set(paraPos.x+ox, valleyHeight(paraPos.x+ox,paraPos.z)+1.2, paraPos.z+i*2);
+        n.mesh.position.copy(n.pos);
+        n.vel=null;
+        if(n.chuteMesh){scene.remove(n.chuteMesh);n.chuteMesh=null;}
+      });
+      notify('🪖 LANDED! Reach the base and throw grenades with G!');
+    }
+    updateParaHUD();
+    return;
+  }
+
+  // ═══ PHASE 4: On ground — WASD moves soldier ═══
+  if(paraState==='ground'){
+    if(!paraTargetDestroyed){
+      // movement
+      const yawIn=(K['KeyA']?1:0)-(K['KeyD']?1:0);
+      paraYaw+=yawIn*PARA_TURN*dt;
+      const moveIn=(K['KeyW']?1:0)-(K['KeyS']?1:0);
+      const spd=PARA_SPEED*moveIn;
+      const newX=paraPos.x-Math.sin(paraYaw)*spd*dt;
+      const newZ=paraPos.z-Math.cos(paraYaw)*spd*dt;
+
+      // building collision — don't walk inside the airbase
+      let blocked=false;
+      if(paraTargetMesh){
+        const bdx=newX-paraTargetMesh.position.x;
+        const bdz=newZ-paraTargetMesh.position.z;
+        if(Math.sqrt(bdx*bdx+bdz*bdz)<22) blocked=true;
+      }
+      if(!blocked){ paraPos.x=newX; paraPos.z=newZ; }
+
+      // jump — SPACE
+      const gh0=valleyHeight(paraPos.x,paraPos.z);
+      paraOnGround=(paraPos.y<=gh0+1.5);
+      if(K['Space'] && paraOnGround){ paraJumpVel=14; paraOnGround=false; }
+      paraJumpVel-=28*dt; // gravity
+      paraPos.y+=paraJumpVel*dt;
+      const ghNow=valleyHeight(paraPos.x,paraPos.z);
+      if(paraPos.y<=ghNow+1.2){ paraPos.y=ghNow+1.2; paraJumpVel=0; paraOnGround=true; }
+
+      soldierMesh.position.copy(paraPos);
+      soldierMesh.rotation.y=paraYaw;
+      if(moveIn!==0&&paraOnGround) soldierMesh.position.y+=Math.sin(paraTimer*12)*.1;
+
+      // NPC follow
+      npcSoldiers.forEach(n=>{
+        const toPlayer=new THREE.Vector3(paraPos.x-n.pos.x, 0, paraPos.z-n.pos.z);
+        const dist=toPlayer.length();
+        if(dist>8){
+          toPlayer.normalize();
+          n.pos.x+=toPlayer.x*9*dt;
+          n.pos.z+=toPlayer.z*9*dt;
+          n.pos.y=valleyHeight(n.pos.x,n.pos.z)+1.2;
+          n.yaw=Math.atan2(-toPlayer.x,-toPlayer.z);
+          n.mesh.position.copy(n.pos);
+          n.mesh.rotation.y=n.yaw;
+          n.mesh.position.y+=Math.sin(paraTimer*11+n.yaw)*.08;
+        }
+        // ally shooting at nearest enemy in range
+        n.allyShootTimer=(n.allyShootTimer||Math.random()*2)-dt;
+        if(n.allyShootTimer<=0){
+          n.allyShootTimer=1.5+Math.random();
+          // find nearest active enemy
+          let nearest=null, nearDist=90;
+          enemySoldiers.forEach(e=>{
+            if(!e.active)return;
+            const dd=n.pos.distanceTo(e.pos);
+            if(dd<nearDist){nearDist=dd;nearest=e;}
+          });
+          if(nearest){
+            // muzzle flash from ally
+            const fl=new THREE.PointLight(0xffcc00,40,12);
+            fl.position.copy(n.pos).add(new THREE.Vector3(0,1.5,0));
+            scene.add(fl); setTimeout(()=>scene.remove(fl),70);
+            // kill enemy (1 hit, allies are accurate)
+            nearest.active=false;
+            scene.remove(nearest.mesh);
+            notify('💥 ENEMY SOLDIER DOWN!');
+          }
+        }
+      });
+
+      // enemy soldiers patrol + detect + shoot
+      if(enemySoldiers){
+        enemySoldiers.forEach(e=>{
+          if(!e.active)return;
+          const dx=paraPos.x-e.pos.x, dz=paraPos.z-e.pos.z;
+          const dist=Math.sqrt(dx*dx+dz*dz);
+          if(dist<120){
+            // alert: face player and shoot
+            e.alerted=true;
+            e.mesh.rotation.y=Math.atan2(dx,dz);
+            e.shootTimer=(e.shootTimer||0)-dt;
+            if(e.shootTimer<=0){
+              e.shootTimer=3.5; // shoot every 3.5s
+              // muzzle flash
+              const fl=new THREE.PointLight(0xffee00,60,15);
+              fl.position.copy(e.pos).add(new THREE.Vector3(0,1.5,0));
+              scene.add(fl); setTimeout(()=>scene.remove(fl),80);
+              // damage player
+              paraPlayerHP=Math.max(0,paraPlayerHP-1);
+              updateParaHUD();
+              if(paraPlayerHP<=0){
+                notify('💀 YOU HAVE BEEN HIT! MISSION FAILED!');
+                setTimeout(()=>endParaMission(false),1500);
+              } else {
+                notify(`🩸 HIT! HP: ${paraPlayerHP}/100`);
+              }
+            }
+            // chase player slowly
+            if(dist>10){
+              e.pos.x+=dx/dist*5*dt;
+              e.pos.z+=dz/dist*5*dt;
+              e.pos.y=valleyHeight(e.pos.x,e.pos.z)+1.2;
+            }
+          } else {
+            // patrol
+            e.alerted=false;
+            e.patrolAngle+=e.patrolSpeed*dt;
+            e.pos.x=paraTargetMesh.position.x+Math.sin(e.patrolAngle)*e.patrolR;
+            e.pos.z=paraTargetMesh.position.z+Math.cos(e.patrolAngle)*e.patrolR;
+            e.pos.y=valleyHeight(e.pos.x,e.pos.z)+1.2;
+            e.mesh.rotation.y=e.patrolAngle+Math.PI/2;
+          }
+          e.mesh.position.copy(e.pos);
+          e.mesh.position.y+=Math.sin(paraTimer*10+e.patrolAngle)*.07;
+        });
+      }
+
+      // camera: behind soldier, low
+      const cx=paraPos.x+Math.sin(paraYaw)*22;
+      const cz=paraPos.z+Math.cos(paraYaw)*22;
+      camera.position.set(cx, paraPos.y+12, cz);
+      camera.lookAt(paraPos.x, paraPos.y+2, paraPos.z);
+    }
+
+    // update grenades
+    grenades.forEach(gr=>{
+      if(!gr.active)return;
+      gr.age+=dt;
+      gr.vel.y-=G*dt;
+      gr.pos.addScaledVector(gr.vel,dt);
+      gr.mesh.rotation.x+=dt*8;
+      gr.mesh.position.copy(gr.pos);
+      const gh2=valleyHeight(gr.pos.x,gr.pos.z);
+      if(gr.pos.y<=gh2+.5||gr.age>4){
+        spawnGrenadeExplosion(gr.pos.clone());
+        scene.remove(gr.mesh);gr.active=false;
+        // check if hit airbase
+        if(!paraTargetDestroyed&&paraTargetMesh){
+          const dx=gr.pos.x-paraTargetMesh.position.x;
+          const dz=gr.pos.z-paraTargetMesh.position.z;
+          if(Math.sqrt(dx*dx+dz*dz)<55){
+            paraTargetDestroyed=true;
+            spawnExplosion(paraTargetMesh.position.clone());
+            spawnExplosion(new THREE.Vector3(paraTargetMesh.position.x+10,paraTargetMesh.position.y+5,paraTargetMesh.position.z-10));
+            setTimeout(()=>{scene.remove(paraTargetMesh);paraTargetMesh=null;},400);
+            notify('💥 AIRBASE DESTROYED! MISSION COMPLETE!');
+            setTimeout(()=>endParaMission(true),2500);
+          }
+        }
+      }
+    });
+    grenades=grenades.filter(gr=>gr.active);
+    updateParaHUD();
+  }
+
+  updateExplosions(dt);
+  renderer.render(scene,camera);
+}
+
+// ── Throw grenade ──
+function throwGrenade(){
+  if(!paraMode||paraState!=='ground'||paraTargetDestroyed)return;
+  const geo=new THREE.SphereGeometry(.35,6,5);
+  const mat=new THREE.MeshStandardMaterial({color:0x2a3a1a,roughness:.8,metalness:.3});
+  const mesh=new THREE.Mesh(geo,mat);
+  mesh.position.copy(paraPos);
+  mesh.position.y+=1.5;
+  scene.add(mesh);
+  const throwSpd=28;
+  const vel=new THREE.Vector3(
+    -Math.sin(paraYaw)*throwSpd,
+    12,
+    -Math.cos(paraYaw)*throwSpd
+  );
+  grenades.push({mesh,pos:mesh.position.clone(),vel,age:0,active:true});
+  notify('💣 GRENADE!');
+}
+
+// ── End para mission ──
+function endParaMission(ok){
+  paraMode=false;
+  // clean up
+  if(bHawkMesh){scene.remove(bHawkMesh);bHawkMesh=null;}
+  if(soldierMesh){scene.remove(soldierMesh);soldierMesh=null;}
+  if(chuteMesh){scene.remove(chuteMesh);chuteMesh=null;}
+  if(paraTargetMesh){scene.remove(paraTargetMesh);paraTargetMesh=null;}
+  npcSoldiers.forEach(n=>{scene.remove(n.mesh);if(n.chuteMesh)scene.remove(n.chuteMesh);});npcSoldiers=[];
+  enemySoldiers.forEach(e=>scene.remove(e.mesh));enemySoldiers=[];
+  grenades.forEach(gr=>scene.remove(gr.mesh));grenades=[];
+  PARA_FOREST_OBJS.forEach(o=>scene.remove(o));PARA_FOREST_OBJS.length=0;
+  if(terrMesh){scene.remove(terrMesh);terrMesh=null;}
+  document.getElementById('arrows').innerHTML='';
+  document.getElementById('rtitle').textContent=ok?'MISSION SUCCESS':'MISSION FAILED';
+  document.getElementById('rtitle').className=ok?'rtok':'rtno';
+  document.getElementById('rsub').textContent=ok?'Airbase destroyed. Operation complete.':'Operation failed.';
+  document.getElementById('result').classList.add('on');
+  if(currentNick)recordMissionResult(8, ok);
+}
+
+// hook G key for grenade (only in para mode)
+window.addEventListener('keydown',e=>{
+  if(e.code==='KeyG'&&paraMode&&paraState==='ground') throwGrenade();
+});
+
+// ═══════════════════════════════════════════
+// MISSION 10 — OPERATION EAGLE (RESCUE)
+// ═══════════════════════════════════════════
+
+// Rescue state
+let rescueMode=false;
+let rescueState='hawk'; // 'hawk'|'falling'|'chute'|'ground'|'extract'
+let rescueTimer=0;
+let rescueBHawk=null;    // insertion blackhawk
+let rescueExitHawk=null; // extraction blackhawk (waiting on field)
+let rescueSoldier=null;
+let rescueChute=null;
+let rescueNPCs=[];
+let rescueEnemies=[];
+let rescuePresident=null;
+let rescuePresidentFollowing=false;
+let rescuePrisonMesh=null;
+let rescueCellOpen=false;
+let rescuePlayerHP=100;
+let rescueJumpVel=0;
+let rescueOnGround=true;
+let rescuePos=new THREE.Vector3();
+let rescueVel=new THREE.Vector3();
+let rescueYaw=0;
+let rescueBullets=[];
+let rescueShootCooldown=0;
+let rescueGroundY=0;
+const RESCUE_FOREST_OBJS=[];
+const RESCUE_SPEED=12, RESCUE_TURN=2.0;
+const RESCUE_NPC_COUNT=4;
+
+// ── Prison building ──
+function makePrison(){
+  const g=new THREE.Group();
+  const wallMat=new THREE.MeshStandardMaterial({color:0x8a8070,roughness:.9,metalness:.05});
+  const darkMat=new THREE.MeshStandardMaterial({color:0x444433,roughness:.9});
+  const barMat=new THREE.MeshStandardMaterial({color:0x222222,metalness:.8,roughness:.3});
+  const glassMat=new THREE.MeshBasicMaterial({color:0x334455,transparent:true,opacity:.6});
+
+  // main building — squat concrete block
+  const main=new THREE.Mesh(new THREE.BoxGeometry(40,10,28),wallMat);
+  main.position.y=5; g.add(main);
+  // roof
+  const roof=new THREE.Mesh(new THREE.BoxGeometry(41,1,29),new THREE.MeshStandardMaterial({color:0x6a6055,roughness:.95}));
+  roof.position.y=10.5; g.add(roof);
+
+  // guard towers at 4 corners
+  [[-22,22],[-22,-22],[22,22],[22,-22]].forEach(([x,z])=>{
+    const twr=new THREE.Mesh(new THREE.CylinderGeometry(2.5,2.5,14,8),wallMat);
+    twr.position.set(x,7,z); g.add(twr);
+    const top=new THREE.Mesh(new THREE.CylinderGeometry(3.2,3,2.5,8),darkMat);
+    top.position.set(x,14.2,z); g.add(top);
+    // searchlight
+    const sl=new THREE.Mesh(new THREE.CylinderGeometry(.4,.4,1,8),new THREE.MeshBasicMaterial({color:0xffffaa}));
+    sl.rotation.z=Math.PI/4; sl.position.set(x,15.5,z); g.add(sl);
+  });
+
+  // perimeter fence posts
+  for(let i=-5;i<=5;i++){
+    [-18,18].forEach(z=>{
+      const post=new THREE.Mesh(new THREE.CylinderGeometry(.2,.2,5,5),barMat);
+      post.position.set(i*4.5,2.5,z); g.add(post);
+    });
+    [-26,26].forEach(x=>{
+      const post=new THREE.Mesh(new THREE.CylinderGeometry(.2,.2,5,5),barMat);
+      post.position.set(x,2.5,i*3.5); g.add(post);
+    });
+  }
+  // fence wire lines (horizontal)
+  [1.5,3,4.5].forEach(y=>{
+    const wMat=new THREE.MeshBasicMaterial({color:0x555544});
+    const w1=new THREE.Mesh(new THREE.BoxGeometry(90,.06,.06),wMat); w1.position.set(0,y,18); g.add(w1);
+    const w2=new THREE.Mesh(new THREE.BoxGeometry(90,.06,.06),wMat); w2.position.set(0,y,-18); g.add(w2);
+    const w3=new THREE.Mesh(new THREE.BoxGeometry(.06,.06,36),wMat); w3.position.set(26,y,0); g.add(w3);
+    const w4=new THREE.Mesh(new THREE.BoxGeometry(.06,.06,36),wMat); w4.position.set(-26,y,0); g.add(w4);
+  });
+
+  // windows — barred
+  [-12,-4,4,12].forEach(x=>{
+    [3,7].forEach(y=>{
+      const win=new THREE.Mesh(new THREE.BoxGeometry(2.5,2,.1),glassMat);
+      win.position.set(x,y,-14.1); g.add(win);
+      // bars
+      [-0.7,0,0.7].forEach(bx=>{
+        const bar=new THREE.Mesh(new THREE.BoxGeometry(.12,2.2,.15),barMat);
+        bar.position.set(x+bx,y,-14.0); g.add(bar);
+      });
+    });
+  });
+
+  // main gate (front, -Z side)
+  const gate=new THREE.Mesh(new THREE.BoxGeometry(6,8,.3),darkMat);
+  gate.position.set(0,4,-14.2); g.add(gate);
+  // gate bars
+  for(let i=-2;i<=2;i++){
+    const bar=new THREE.Mesh(new THREE.CylinderGeometry(.15,.15,8,5),barMat);
+    bar.position.set(i*1.1,4,-14.1); g.add(bar);
+  }
+
+  // CELL block — interior visible area (back of building, +Z side)
+  const cellWall=new THREE.Mesh(new THREE.BoxGeometry(10,8,.4),darkMat);
+  cellWall.position.set(0,4,14.1); g.add(cellWall);
+  // cell bars (thick, visible)
+  for(let i=-2;i<=2;i++){
+    const bar=new THREE.Mesh(new THREE.CylinderGeometry(.2,.2,8,6),barMat);
+    bar.position.set(i*1.8,4,14.0); g.add(bar);
+  }
+  // cell door (separate mesh, toggled open later)
+  const cellDoor=new THREE.Mesh(new THREE.BoxGeometry(3.5,7,.3),darkMat);
+  cellDoor.position.set(4,3.5,14.05);
+  g.add(cellDoor);
+  g.userData.cellDoor=cellDoor;
+
+  // watchtower light beam (cone pointing down)
+  const beam=new THREE.Mesh(
+    new THREE.ConeGeometry(8,15,12,1,true),
+    new THREE.MeshBasicMaterial({color:0xffffaa,transparent:true,opacity:.08,side:THREE.DoubleSide})
+  );
+  beam.position.set(0,10,0); g.add(beam);
+
+  // exterior signage
+  const sign=new THREE.Mesh(new THREE.BoxGeometry(8,1.5,.1),new THREE.MeshBasicMaterial({color:0x334422}));
+  sign.position.set(0,11.5,-14.5); g.add(sign);
+
+  return g;
+}
+
+// ── President mesh ──
+function makePresident(){
+  const g=new THREE.Group();
+  const suit=new THREE.MeshStandardMaterial({color:0x1a1a2a,roughness:.8}); // dark suit
+  const shirt=new THREE.MeshStandardMaterial({color:0xeeeedd,roughness:.7});
+  const skin=new THREE.MeshStandardMaterial({color:0xcc9966,roughness:.8});
+  const tie=new THREE.MeshStandardMaterial({color:0x008800,roughness:.7}); // verde tricolore
+  // legs
+  [-0.25,0.25].forEach(x=>{
+    const leg=new THREE.Mesh(new THREE.CylinderGeometry(.22,.2,1.8,6),suit); leg.position.set(x,-1.7,0); g.add(leg);
+    const shoe=new THREE.Mesh(new THREE.BoxGeometry(.42,.32,.65),new THREE.MeshStandardMaterial({color:0x111111,roughness:.9}));
+    shoe.position.set(x,-2.65,.08); g.add(shoe);
+  });
+  // torso (suit jacket)
+  const torso=new THREE.Mesh(new THREE.BoxGeometry(1.0,1.4,.65),suit); torso.position.y=-.25; g.add(torso);
+  // shirt/tie front
+  const shirtFront=new THREE.Mesh(new THREE.BoxGeometry(.3,1,.2),shirt); shirtFront.position.set(0,-.2,-.33); g.add(shirtFront);
+  const tieMesh=new THREE.Mesh(new THREE.BoxGeometry(.18,.9,.15),tie); tieMesh.position.set(0,-.25,-.38); g.add(tieMesh);
+  // arms
+  [-0.6,0.6].forEach(x=>{
+    const arm=new THREE.Mesh(new THREE.CylinderGeometry(.18,.16,1.2,5),suit);
+    arm.rotation.z=x>0?-.25:.25; arm.position.set(x,-.35,0); g.add(arm);
+    const hand=new THREE.Mesh(new THREE.SphereGeometry(.17,5,4),skin); hand.position.set(x*1.1,-.9,0); g.add(hand);
+  });
+  // head
+  const head=new THREE.Mesh(new THREE.SphereGeometry(.38,8,7),skin); head.position.y=.78; g.add(head);
+  // hair (grey)
+  const hair=new THREE.Mesh(new THREE.SphereGeometry(.4,8,6,0,Math.PI*2,0,Math.PI*.45),
+    new THREE.MeshStandardMaterial({color:0x2a1a0a,roughness:.9})); hair.position.y=.88; g.add(hair); // capelli scuri
+  // Italian flag pin on lapel (green-white-red)
+  const pinG=new THREE.Mesh(new THREE.BoxGeometry(.055,.09,.04),new THREE.MeshBasicMaterial({color:0x009900})); pinG.position.set(-.32,.2,-.34); g.add(pinG);
+  const pinW=new THREE.Mesh(new THREE.BoxGeometry(.055,.09,.04),new THREE.MeshBasicMaterial({color:0xffffff})); pinW.position.set(-.265,.2,-.34); g.add(pinW);
+  const pinR=new THREE.Mesh(new THREE.BoxGeometry(.055,.09,.04),new THREE.MeshBasicMaterial({color:0xcc0000})); pinR.position.set(-.21,.2,-.34); g.add(pinR);
+  return g;
+}
+
+// ── Rescue bullet (rifle tracer) ──
+function fireRescueBullet(){
+  if(rescueState!=='ground')return;
+  if(rescueShootCooldown>0)return;
+  rescueShootCooldown=0.12;
+  const geo=new THREE.CylinderGeometry(.05,.05,1.8,4);
+  const mat=new THREE.MeshBasicMaterial({color:0xffee44});
+  const mesh=new THREE.Mesh(geo,mat);
+  const dir=new THREE.Vector3(-Math.sin(rescueYaw),0,-Math.cos(rescueYaw));
+  mesh.position.copy(rescuePos).addScaledVector(dir,2).add(new THREE.Vector3(0,1.4,0));
+  mesh.rotation.x=Math.PI/2;
+  mesh.rotation.y=rescueYaw;
+  scene.add(mesh);
+  // muzzle flash
+  const fl=new THREE.PointLight(0xffcc00,50,10);
+  fl.position.copy(mesh.position); scene.add(fl); setTimeout(()=>scene.remove(fl),60);
+  rescueBullets.push({mesh,pos:mesh.position.clone(),vel:dir.clone().multiplyScalar(80),age:0,active:true});
+}
+
+// ── Init rescue mission ──
+function initRescueMission(){
+  // full cleanup
+  tgtObjs.forEach(t=>scene.remove(t.mesh));tgtObjs=[];
+  bombs.forEach(b=>scene.remove(b.mesh));bombs=[];
+  bullets.forEach(b=>scene.remove(b.mesh));bullets=[];
+  enemies.forEach(e=>scene.remove(e.mesh));enemies=[];
+  enemyMissiles.forEach(m=>scene.remove(m.mesh));enemyMissiles=[];
+  flares.forEach(f=>scene.remove(f.mesh));flares=[];
+  expl.forEach(e=>{scene.remove(e.grp);if(e.fl)scene.remove(e.fl);});expl=[];
+  if(acMesh){scene.remove(acMesh);acMesh=null;}
+  RESCUE_FOREST_OBJS.forEach(o=>scene.remove(o));RESCUE_FOREST_OBJS.length=0;
+  if(rescuePrisonMesh){scene.remove(rescuePrisonMesh);rescuePrisonMesh=null;}
+  if(rescuePresident){scene.remove(rescuePresident);rescuePresident=null;}
+  if(rescueSoldier){scene.remove(rescueSoldier);rescueSoldier=null;}
+  if(rescueChute){scene.remove(rescueChute);rescueChute=null;}
+  if(rescueBHawk){scene.remove(rescueBHawk);rescueBHawk=null;}
+  if(rescueExitHawk){scene.remove(rescueExitHawk);rescueExitHawk=null;}
+  rescueNPCs.forEach(n=>{scene.remove(n.mesh);if(n.chute)scene.remove(n.chute);});rescueNPCs=[];
+  rescueEnemies.forEach(e=>scene.remove(e.mesh));rescueEnemies=[];
+  rescueBullets.forEach(b=>scene.remove(b.mesh));rescueBullets=[];
+
+  rescueMode=true; rescueState='hawk';
+  rescueTimer=0; rescuePlayerHP=100;
+  rescueJumpVel=0; rescueOnGround=true;
+  rescuePresidentFollowing=false; rescueCellOpen=false;
+
+  buildTerrain(9);
+  rescueGroundY=valleyHeight(0,0)+0.5;
+
+  // Prison at center
+  rescuePrisonMesh=makePrison();
+  rescuePrisonMesh.position.set(0, rescueGroundY, -60);
+  scene.add(rescuePrisonMesh);
+
+  // Forest around drop zone
+  const trunkMat=new THREE.MeshStandardMaterial({color:0x3a2a14,roughness:.98});
+  const leafMats=[
+    new THREE.MeshStandardMaterial({color:0x1a4a14,roughness:.95}),
+    new THREE.MeshStandardMaterial({color:0x1e5518,roughness:.95}),
+  ];
+  for(let i=0;i<60;i++){
+    const a=Math.random()*Math.PI*2, r=80+Math.random()*120;
+    const x=Math.sin(a)*r, z=Math.cos(a)*r;
+    if(Math.abs(x)<50&&Math.abs(z+60)<55)continue;
+    const h=7+Math.random()*9;
+    const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.4,.5,h*.4,5),trunkMat);
+    trunk.position.set(x,h*.2,z); scene.add(trunk); RESCUE_FOREST_OBJS.push(trunk);
+    const crown=new THREE.Mesh(new THREE.ConeGeometry(3+Math.random()*2,h,7),leafMats[i%2]);
+    crown.position.set(x,h*.55,z); scene.add(crown); RESCUE_FOREST_OBJS.push(crown);
+  }
+
+  // Extraction BlackHawk — waiting 120m away
+  rescueExitHawk=makeBlackHawk();
+  rescueExitHawk.position.set(80, rescueGroundY+3, 80);
+  rescueExitHawk.rotation.y=Math.PI*1.25;
+  scene.add(rescueExitHawk);
+  // rotor spinning slowly
+  if(rescueExitHawk.userData.rotorGrp) rescueExitHawk.userData.rotorGrp.rotation.y=0;
+
+  // President hidden in cell
+  rescuePresident=makePresident();
+  rescuePresident.position.set(0, rescueGroundY+1, -45);
+  rescuePresident.visible=false;
+  scene.add(rescuePresident);
+
+  // Enemy guards — 8 guarding the prison
+  const guardPositions=[
+    [-30,rescueGroundY,-60],[ 30,rescueGroundY,-60],
+    [  0,rescueGroundY,-85],[ 0,rescueGroundY,-35],
+    [-20,rescueGroundY,-45],[20,rescueGroundY,-45],
+    [-20,rescueGroundY,-75],[20,rescueGroundY,-75],
+  ];
+  guardPositions.forEach((pos,i)=>{
+    const mesh=makeNPCSoldier();
+    mesh.traverse(ch=>{if(ch.isMesh&&ch.material.color&&ch.material.color.getHex()===0x2a3a22)
+      ch.material=new THREE.MeshStandardMaterial({color:0x4a1a1a,roughness:.9});});
+    mesh.position.set(pos[0],pos[1],pos[2]);
+    scene.add(mesh);
+    rescueEnemies.push({
+      mesh, pos:new THREE.Vector3(pos[0],pos[1],pos[2]),
+      startPos:new THREE.Vector3(pos[0],pos[1],pos[2]),
+      patrolAngle:i*Math.PI/4, patrolSpeed:(i%2?1:-1)*0.35, patrolR:8,
+      active:true, alerted:false, shootTimer:2+Math.random()*2, hp:3
+    });
+  });
+
+  // Insertion BlackHawk at 1500ft
+  rescueBHawk=makeBlackHawk();
+  rescueBHawk.position.set(0,457,40);
+  rescueBHawk.rotation.y=Math.PI/4;
+  scene.add(rescueBHawk);
+
+  // Player soldier
+  rescueSoldier=makeSoldier();
+  rescueSoldier.visible=false;
+  rescueSoldier.position.copy(rescueBHawk.position);
+  scene.add(rescueSoldier);
+
+  // NPC squad (4) hidden in BlackHawk
+  for(let i=0;i<RESCUE_NPC_COUNT;i++){
+    const mesh=makeNPCSoldier();
+    mesh.visible=false;
+    mesh.position.copy(rescueBHawk.position);
+    scene.add(mesh);
+    rescueNPCs.push({mesh, pos:rescueBHawk.position.clone(), vel:null, chute:null,
+      allyShootTimer:1+Math.random()*2, yaw:0});
+  }
+
+  rescuePos.set(0,457,40);
+  rescueVel.set(0,0,0);
+  rescueYaw=Math.PI;
+
+  camera.position.set(80,470,80);
+  camera.lookAt(0,457,40);
+
+  mActive=false;
+  document.getElementById('h-mis').textContent='10';
+  document.getElementById('para-hud').style.display='block';
+  document.getElementById('para-phase').textContent='🚁 BLACK HAWK AT 1500 FT — DROP IN 5s';
+  updateRescueHUD();
+  notify('▶ MISSION 10: OPERATION EAGLE — Black Hawk in position, standby...');
+}
+
+function updateRescueHUD(){
+  document.getElementById('h-alt').textContent=`${Math.round(rescuePos.y*3.281)} FT`;
+  document.getElementById('h-bom').textContent=`❤ ${rescuePlayerHP} HP`;
+  document.getElementById('lb-bom').textContent='HEALTH';
+  document.getElementById('h-tgt').textContent=rescueCellOpen?'ESCORT':'FREE PM';
+  document.getElementById('h-vs').textContent=rescueState==='ground'?'F:SPARA SPACE:SALTA':'--';
+}
+
+// ── Update rescue bullets ──
+function updateRescueBullets(dt){
+  rescueBullets.forEach(b=>{
+    if(!b.active)return;
+    b.age+=dt;
+    b.pos.addScaledVector(b.vel,dt);
+    b.mesh.position.copy(b.pos);
+    if(b.age>1.2){scene.remove(b.mesh);b.active=false;return;}
+    // hit enemy?
+    rescueEnemies.forEach(e=>{
+      if(!e.active)return;
+      if(b.pos.distanceTo(e.pos)<3){
+        b.active=false; scene.remove(b.mesh);
+        e.hp--;
+        if(e.hp<=0){
+          e.active=false; scene.remove(e.mesh);
+          spawnExplosion(e.pos.clone());
+          notify('💥 GUARD ELIMINATED!');
+          checkRescueCellOpen();
+        }
+      }
+    });
+  });
+  rescueBullets=rescueBullets.filter(b=>b.active);
+}
+
+function checkRescueCellOpen(){
+  const allDead=rescueEnemies.every(e=>!e.active);
+  if(allDead&&!rescueCellOpen){
+    rescueCellOpen=true;
+    // open cell door visually
+    if(rescuePrisonMesh&&rescuePrisonMesh.userData.cellDoor)
+      rescuePrisonMesh.userData.cellDoor.position.x+=4;
+    // reveal president
+    rescuePresident.visible=true;
+    notify('🔓 CELL OPEN! ESCORT THE PRIME MINISTER TO THE BLACK HAWK!');
+    updateRescueHUD();
+  }
+}
+
+// ── Main rescue update ──
+function updateRescue(dt){
+  if(!rescueMode)return;
+  rescueTimer+=dt;
+
+  // show crosshair only on ground
+  document.getElementById('xhair').style.display=
+    (rescueState==='ground'||rescueState==='extract')?'block':'none';
+
+  // animate extraction BlackHawk rotor
+  if(rescueExitHawk&&rescueExitHawk.userData.rotorGrp)
+    rescueExitHawk.userData.rotorGrp.rotation.y+=12*dt;
+
+  // ═══ PHASE 1: BlackHawk hovers, countdown ═══
+  if(rescueState==='hawk'){
+    rescueBHawk.position.x+=Math.sin(rescueTimer*.4)*.3*dt;
+    rescueBHawk.position.y=457+Math.sin(rescueTimer*.6)*1.5;
+    if(rescueBHawk.userData.rotorGrp) rescueBHawk.userData.rotorGrp.rotation.y+=15*dt;
+    const camAngle=rescueTimer*.25;
+    camera.position.set(
+      rescueBHawk.position.x+Math.sin(camAngle)*60,
+      rescueBHawk.position.y+12,
+      rescueBHawk.position.z+Math.cos(camAngle)*60
+    );
+    camera.lookAt(rescueBHawk.position);
+    const rem=Math.max(0,5-rescueTimer);
+    document.getElementById('para-phase').textContent=`🚁 BLACK HAWK AT 1500 FT — DROP IN ${rem.toFixed(1)}s`;
+    if(rescueTimer>=5){
+      rescueState='falling'; rescueTimer=0;
+      rescueSoldier.visible=true;
+      rescueSoldier.position.copy(rescueBHawk.position);
+      rescuePos.copy(rescueBHawk.position);
+      rescueVel.set(0,-3,0);
+      rescueNPCs.forEach((n,i)=>{
+        n.mesh.visible=true;
+        const ox=(i%2===0?-1:1)*3*(Math.floor(i/2)+1);
+        n.pos.set(rescuePos.x+ox, rescuePos.y-2, rescuePos.z+(i-1)*2);
+        n.mesh.position.copy(n.pos);
+        n.vel=new THREE.Vector3(ox*.2,-3,0);
+      });
+      notify('💨 DROPPED! OPERATION EAGLE — FALLING!');
+    }
+    updateRescueHUD(); return;
+  }
+
+  // ═══ PHASE 2: Free fall ═══
+  if(rescueState==='falling'){
+    rescueVel.y-=18*dt; if(rescueVel.y<-55)rescueVel.y=-55;
+    rescuePos.addScaledVector(rescueVel,dt);
+    rescueSoldier.position.copy(rescuePos); rescueSoldier.rotation.x=.3;
+    if(rescueBHawk){ rescueBHawk.position.x+=30*dt; rescueBHawk.position.y+=5*dt;
+      if(rescueBHawk.userData.rotorGrp)rescueBHawk.userData.rotorGrp.rotation.y+=15*dt;}
+    rescueNPCs.forEach(n=>{
+      if(!n.vel)n.vel=new THREE.Vector3(0,-3,0);
+      n.vel.y-=18*dt; if(n.vel.y<-55)n.vel.y=-55;
+      n.pos.addScaledVector(n.vel,dt);
+      n.mesh.position.copy(n.pos); n.mesh.rotation.x=.3;
+    });
+    camera.position.set(rescuePos.x+30,rescuePos.y+25,rescuePos.z+30);
+    camera.lookAt(rescuePos.x,rescuePos.y,rescuePos.z);
+    const cin=Math.max(0,5-rescueTimer);
+    document.getElementById('para-phase').textContent=`💨 FREE FALL — CHUTE IN ${cin.toFixed(1)}s`;
+    const gh=valleyHeight(rescuePos.x,rescuePos.z);
+    if(rescueTimer>=5||rescuePos.y<gh+80){
+      rescueState='chute'; rescueTimer=0;
+      rescueSoldier.rotation.x=0;
+      if(rescueChute)scene.remove(rescueChute);
+      rescueChute=makeChute(); scene.add(rescueChute);
+      rescueVel.y=Math.max(rescueVel.y,-8); rescueVel.x*=.3; rescueVel.z*=.4;
+      rescueNPCs.forEach(n=>{
+        if(n.vel){n.vel.y=Math.max(n.vel.y,-8);n.vel.x*=.3;n.vel.z*=.4;}
+        if(n.chute)scene.remove(n.chute);
+        n.chute=makeChute(); n.chute.scale.setScalar(.7); scene.add(n.chute);
+      });
+      notify('🪂 PARACHUTES OPEN!');
+    }
+    updateRescueHUD(); return;
+  }
+
+  // ═══ PHASE 3: Chute descent ═══
+  if(rescueState==='chute'){
+    rescueVel.y+=(-6-rescueVel.y)*dt*3;
+    const yIn=(K['KeyA']?1:0)-(K['KeyD']?1:0);
+    rescueYaw+=yIn*1.5*dt;
+    const fwdIn=(K['KeyW']?1:0)-(K['KeyS']?1:0);
+    rescueVel.x+=(-Math.sin(rescueYaw)*8*fwdIn-rescueVel.x)*dt*3;
+    rescueVel.z+=(-Math.cos(rescueYaw)*8*fwdIn-rescueVel.z)*dt*3;
+    rescuePos.addScaledVector(rescueVel,dt);
+    rescueSoldier.position.copy(rescuePos); rescueSoldier.rotation.y=rescueYaw;
+    rescueChute.position.set(rescuePos.x,rescuePos.y+10,rescuePos.z);
+    rescueNPCs.forEach(n=>{
+      if(!n.vel)n.vel=new THREE.Vector3(0,-6,0);
+      n.vel.y+=(-6-n.vel.y)*dt*3;
+      n.pos.addScaledVector(n.vel,dt);
+      n.mesh.position.copy(n.pos);
+      if(n.chute)n.chute.position.set(n.pos.x,n.pos.y+7,n.pos.z);
+      const ngh=valleyHeight(n.pos.x,n.pos.z);
+      if(n.pos.y<=ngh+1.2){n.pos.y=ngh+1.2;n.vel.set(0,0,0);if(n.chute){scene.remove(n.chute);n.chute=null;}}
+    });
+    camera.position.set(rescuePos.x+35,rescuePos.y+15,rescuePos.z+35);
+    camera.lookAt(rescuePos.x,rescuePos.y,rescuePos.z);
+    document.getElementById('para-phase').textContent=`🪂 DESCENT — ALT: ${rescuePos.y.toFixed(0)}m`;
+    const gh=valleyHeight(rescuePos.x,rescuePos.z);
+    if(rescuePos.y<=gh+1.2){
+      rescuePos.y=gh+1.2; rescueVel.set(0,0,0);
+      rescueState='ground'; rescueTimer=0;
+      scene.remove(rescueChute); rescueChute=null;
+      rescueNPCs.forEach((n,i)=>{
+        const ox=(i%2===0?-1:1)*5*(Math.floor(i/2)+1);
+        n.pos.set(rescuePos.x+ox,valleyHeight(rescuePos.x+ox,rescuePos.z)+1.2,rescuePos.z+i*2);
+        n.mesh.position.copy(n.pos); n.vel=null;
+        if(n.chute){scene.remove(n.chute);n.chute=null;}
+      });
+      document.getElementById('para-phase').textContent='🪖 A TERRA — WASD:move  F:shoot  SPACE:jump';
+      notify('🪖 LANDED! Reach the prison and eliminate the guards!');
+    }
+    updateRescueHUD(); return;
+  }
+
+  // ═══ PHASE 4: Ground combat ═══
+  if(rescueState==='ground'||rescueState==='extract'){
+    // movement
+    const yIn=(K['KeyA']?1:0)-(K['KeyD']?1:0);
+    rescueYaw+=yIn*RESCUE_TURN*dt;
+    const moveIn=(K['KeyW']?1:0)-(K['KeyS']?1:0);
+    const newX=rescuePos.x-Math.sin(rescueYaw)*RESCUE_SPEED*moveIn*dt;
+    const newZ=rescuePos.z-Math.cos(rescueYaw)*RESCUE_SPEED*moveIn*dt;
+    // building collision (prison)
+    let blocked=false;
+    if(rescuePrisonMesh){
+      const bdx=newX-rescuePrisonMesh.position.x;
+      const bdz=newZ-rescuePrisonMesh.position.z;
+      if(Math.sqrt(bdx*bdx+bdz*bdz)<24)blocked=true;
+    }
+    if(!blocked){rescuePos.x=newX;rescuePos.z=newZ;}
+
+    // jump
+    const ghJ=valleyHeight(rescuePos.x,rescuePos.z);
+    rescueOnGround=(rescuePos.y<=ghJ+1.5);
+    if(K['Space']&&rescueOnGround){rescueJumpVel=14;rescueOnGround=false;}
+    rescueJumpVel-=28*dt;
+    rescuePos.y+=rescueJumpVel*dt;
+    const ghN=valleyHeight(rescuePos.x,rescuePos.z);
+    if(rescuePos.y<=ghN+1.2){rescuePos.y=ghN+1.2;rescueJumpVel=0;rescueOnGround=true;}
+
+    rescueSoldier.position.copy(rescuePos);
+    rescueSoldier.rotation.y=rescueYaw;
+    if(moveIn!==0&&rescueOnGround) rescueSoldier.position.y+=Math.sin(rescueTimer*12)*.1;
+
+    // shooting cooldown
+    if(rescueShootCooldown>0)rescueShootCooldown-=dt;
+    if(K['KeyF'])fireRescueBullet();
+    updateRescueBullets(dt);
+
+    // NPCs follow + shoot enemies
+    rescueNPCs.forEach((n,i)=>{
+      const toP=new THREE.Vector3(rescuePos.x-n.pos.x,0,rescuePos.z-n.pos.z);
+      const dist=toP.length();
+      if(dist>8){
+        toP.normalize();
+        n.pos.x+=toP.x*9*dt; n.pos.z+=toP.z*9*dt;
+        n.pos.y=valleyHeight(n.pos.x,n.pos.z)+1.2;
+        n.yaw=Math.atan2(-toP.x,-toP.z);
+        n.mesh.position.copy(n.pos); n.mesh.rotation.y=n.yaw;
+        n.mesh.position.y+=Math.sin(rescueTimer*11+n.yaw)*.08;
+      }
+      // ally shoots nearest enemy
+      n.allyShootTimer=(n.allyShootTimer||1.5)-dt;
+      if(n.allyShootTimer<=0){
+        n.allyShootTimer=1.0+Math.random()*1.5;
+        let nearest=null,nearDist=80;
+        rescueEnemies.forEach(e=>{if(!e.active)return;const dd=n.pos.distanceTo(e.pos);if(dd<nearDist){nearDist=dd;nearest=e;}});
+        if(nearest){
+          const fl2=new THREE.PointLight(0xffcc00,40,12);
+          fl2.position.copy(n.pos).add(new THREE.Vector3(0,1.5,0));
+          scene.add(fl2);setTimeout(()=>scene.remove(fl2),70);
+          nearest.hp--;
+          if(nearest.hp<=0){nearest.active=false;scene.remove(nearest.mesh);spawnExplosion(nearest.pos.clone());notify('💥 GUARD TAKEN DOWN BY YOUR SQUAD!');checkRescueCellOpen();}
+        }
+      }
+    });
+
+    // Enemy guards update
+    rescueEnemies.forEach(e=>{
+      if(!e.active)return;
+      const dx=rescuePos.x-e.pos.x, dz=rescuePos.z-e.pos.z;
+      const dist=Math.sqrt(dx*dx+dz*dz);
+      if(dist<100){
+        e.alerted=true;
+        e.mesh.rotation.y=Math.atan2(dx,dz);
+        e.shootTimer-=dt;
+        if(e.shootTimer<=0){
+          e.shootTimer=3.5+Math.random()*1.5;
+          const fl3=new THREE.PointLight(0xff6600,50,12);
+          fl3.position.copy(e.pos).add(new THREE.Vector3(0,1.5,0));
+          scene.add(fl3);setTimeout(()=>scene.remove(fl3),80);
+          rescuePlayerHP=Math.max(0,rescuePlayerHP-1);
+          updateRescueHUD();
+          if(rescuePlayerHP<=0){notify('💀 SOLDIER DOWN! MISSION FAILED!');setTimeout(()=>endRescueMission(false),1500);}
+          else notify(`🩸 HIT! HP: ${rescuePlayerHP}`);
+        }
+        if(dist>8){e.pos.x+=dx/dist*4*dt;e.pos.z+=dz/dist*4*dt;e.pos.y=valleyHeight(e.pos.x,e.pos.z)+1.2;}
+      } else {
+        e.patrolAngle+=e.patrolSpeed*dt;
+        e.pos.x=e.startPos.x+Math.sin(e.patrolAngle)*e.patrolR;
+        e.pos.z=e.startPos.z+Math.cos(e.patrolAngle)*e.patrolR;
+        e.pos.y=valleyHeight(e.pos.x,e.pos.z)+1.2;
+        e.mesh.rotation.y=e.patrolAngle+Math.PI/2;
+      }
+      e.mesh.position.copy(e.pos);
+      e.mesh.position.y+=Math.sin(rescueTimer*9+e.patrolAngle)*.06;
+    });
+
+    // President follows when cell open
+    if(rescueCellOpen&&rescuePresident){
+      const pd=new THREE.Vector3(rescuePos.x-rescuePresident.position.x,0,rescuePos.z-rescuePresident.position.z);
+      const pdist=pd.length();
+      if(pdist>5){
+        pd.normalize();
+        rescuePresident.position.x+=pd.x*5*dt;
+        rescuePresident.position.z+=pd.z*5*dt;
+        rescuePresident.position.y=valleyHeight(rescuePresident.position.x,rescuePresident.position.z)+1.2;
+        rescuePresident.rotation.y=Math.atan2(-pd.x,-pd.z);
+        rescuePresident.position.y+=Math.sin(rescueTimer*8)*.08;
+      }
+      // check if president reached extraction hawk
+      if(rescueExitHawk){
+        const edist=rescuePresident.position.distanceTo(rescueExitHawk.position);
+        if(edist<14){
+          rescuePresident.visible=false;
+          notify('🦅 PRIME MINISTER ON BOARD! MISSION COMPLETE!');
+          setTimeout(()=>endRescueMission(true),2000);
+        }
+      }
+    }
+
+    // camera: 3rd person behind soldier
+    const bx=Math.sin(rescueYaw)*22, bz=Math.cos(rescueYaw)*22;
+    camera.position.set(rescuePos.x+bx,rescuePos.y+12,rescuePos.z+bz);
+    camera.lookAt(rescuePos.x,rescuePos.y+2,rescuePos.z);
+
+    document.getElementById('para-phase').textContent=
+      rescueCellOpen?'🦅 ESCORT THE PRIME MINISTER TO THE BLACK HAWK!':
+      rescueEnemies.every(e=>!e.active)?'🔓 CELL OPEN — APPROACH THE PRIME MINISTER':
+      '🪖 ELIMINATE ALL GUARDS — F:shoot  SPACE:jump';
+    updateRescueHUD();
+  }
+
+  updateExplosions(dt);
+  renderer.render(scene,camera);
+}
+
+function endRescueMission(ok){
+  rescueMode=false;
+  document.getElementById('xhair').style.display='none';
+  if(rescueBHawk){scene.remove(rescueBHawk);rescueBHawk=null;}
+  if(rescueExitHawk){scene.remove(rescueExitHawk);rescueExitHawk=null;}
+  if(rescueSoldier){scene.remove(rescueSoldier);rescueSoldier=null;}
+  if(rescueChute){scene.remove(rescueChute);rescueChute=null;}
+  if(rescuePrisonMesh){scene.remove(rescuePrisonMesh);rescuePrisonMesh=null;}
+  if(rescuePresident){scene.remove(rescuePresident);rescuePresident=null;}
+  rescueNPCs.forEach(n=>{scene.remove(n.mesh);if(n.chute)scene.remove(n.chute);});rescueNPCs=[];
+  rescueEnemies.forEach(e=>scene.remove(e.mesh));rescueEnemies=[];
+  rescueBullets.forEach(b=>scene.remove(b.mesh));rescueBullets=[];
+  RESCUE_FOREST_OBJS.forEach(o=>scene.remove(o));RESCUE_FOREST_OBJS.length=0;
+  if(terrMesh){scene.remove(terrMesh);terrMesh=null;}
+  document.getElementById('para-hud').style.display='none';
+  document.getElementById('lb-bom').textContent='BOMBS LEFT';
+  document.getElementById('result').classList.add('on');
+  if(currentNick)recordMissionResult(9,ok);
+}
+
+
+
+function loop(){
+  requestAnimationFrame(loop);
+  const dt=Math.min(clock.getDelta(),.05);
+  if(mActive||paraMode||rescueMode){
+    if(rescueMode){
+      updateRescue(dt);
+    } else if(paraMode){
+      updatePara(dt);
+      updateExplosions(dt);
+    } else {
+      updateAC(dt);
+      updateBombs(dt);
+      updateBullets(dt);
+      updateEnemies(dt);
+      updateFlares(dt);
+      updateExplosions(dt);
+      if(flareCooldown>0)flareCooldown-=dt;
+      snapCamera();
+      if(ac.alive){updateHUD();updateArrows();}
+    }
+  }
+  renderer.render(scene,camera);
+}
+loop();
+
+window.addEventListener('resize',()=>{
+  camera.aspect=innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth,innerHeight);
+});
+</script>
+</body>
+</html>
